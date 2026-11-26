@@ -47,13 +47,13 @@ var en_default = {
   "agent-docs.lumiCacheChecksAssembledOutgoingPromptPrefixesForCacheRisk": `LumiCache checks assembled outgoing prompt prefixes for cache risk. It does not control or observe provider cache state. Later host/provider transformations, tools, expiry and routing can still affect caching.
 UI: drawer > LumiCache > Health | Simulation | Cache Diff; gear opens settings. Native sends, continuations, regenerations and swipes are monitored; dry runs are not. The first successful reply establishes a baseline. Only successful generations advance it; stopped/failed/cancelled requests do not. Baselines are per user/chat/sender, held in memory, and reset on extension restart or eviction.
 Cache Diff shows first/same/append/break, first changed message, matching prefix, route changes and current status. Expand changed messages for body/metadata diffs; page, jump to next change/row, expand unchanged context, show whitespace, wrap lines or include unchanged messages.
-Pause and review blocks an unacceptable break until the sending browser chooses Send anyway or Cancel send before the displayed deadline. Closing the modal is not cancellation. A disconnected review stays blocked; reconnect/open the chat to recover it before expiry. Warn and send shows a toast with the break depth and tokens to recache, without blocking. A LumiBooks planned break shows a success toast on the first send that sees it, in Warn and Pause modes. Off skips monitoring and consistency rewriting. When the provider reports cache usage, a Cache miss toast appears after a reply that read noticeably fewer cached tokens than the last reply left, with the likely cause: a break, a model change, or expiry if the prompt didn't change. The first reply after a restart has nothing to compare with, and direct Google needs a Lumiverse build that passes its cached count through.
+Pause and review blocks an unacceptable break until the sending browser chooses Send anyway or Cancel send before the displayed deadline. Closing the modal is not cancellation. A disconnected review stays blocked; reconnect/open the chat to recover it before expiry. Warn and send shows a toast with the break depth and tokens to recache, without blocking. A planned extension break shows a success toast on the first send that sees it, in Warn and Pause modes. Off skips monitoring and consistency rewriting. When the provider reports cache usage, a Cache miss toast appears after a reply that read noticeably fewer cached tokens than the last reply left, with the likely cause: a break, a model change, or expiry if the prompt didn't change. The first reply after a restart has nothing to compare with, and direct Google needs a Lumiverse build that passes its cached count through.
 Reset comparison (gear) clears the chat's native and CAT baselines; the next successful request starts fresh. Finish/stop any generation first. LumiAgent cannot decide a paused send, reset comparisons or change settings.`,
   "agent-docs.settingsMutableTailAndForcedConsistency": "Settings, mutable tail and forced consistency",
   "agent-docs.settingsArePerUserEditTheGearPanelThen": `Settings are per user; edit the gear panel then Save settings. Defaults: mode=warn, acceptableDepth=blank (uses 2), acceptableTokens=null, forceConsistency=false, overflowPlacement=end, refreshEnabled=true, refreshEvery=20, autoRefreshEnabled=false, autoRefreshMinutes=10, autoRefreshLimit=3, cacheTtl=true.
 Mutable tail: acceptableDepth counts history messages from the most recent (0 allows none; blank uses the default of 2). History token limit bounds that tail using Lumiverse's possibly approximate tokenizer (blank ignores tokens). Both set limits apply. The tail never includes the leading instruction prefix. Any change starting inside the tail is accepted, including edits, swipes and deletions of tail messages. Connection/model/dispatch changes still count as breaks.
 Force cache consistency restores the previous outgoing protected prefix, instructions/lore and prior history content; newly appended history remains. Fresh out-of-range injections move after the last message (end) or to the allowed boundary (boundary). Edits or swipes that change a message's sent text release it and everything newer; only older messages stay frozen. Frozen guidance may remain in old history. Requires preserved history source IDs and indexes; another extension stripping them can make it fail. Context limits still apply.
-Allow scheduled cache breaks accepts current content after refreshEvery successful replies, then establishes a new baseline on success. It only runs with forced consistency, since a prompt that is not frozen has nothing to release. In LumiBooks Cache Friendly mode, its epoch replaces the timer; route changes still require normal review. Reset comparison applies current content on the next successful send.
+Allow scheduled cache breaks accepts current content after refreshEvery successful replies, then establishes a new baseline on success. It only runs with forced consistency, since a prompt that is not frozen has nothing to release. Enabled LumiBooks or memory/world epochs replace the timer; route changes still need review. Reset comparison applies current content on the next successful send.
 Keep Cache Warm (autoRefreshEnabled) resends the last successful prompt of the chat the user sent in last, with minimal output, every autoRefreshMinutes up to autoRefreshLimit times per reply. Each one is billed. Turn it on or off from the input bar drawer or settings; while it runs, a banner above the input shows a spinner and a Stop button that turns it off. A new reply restarts the count; deleting a message stops the current run, and it stops itself after a cache miss, an error or a model change. It needs monitoring on and cannot repeat native tools.
 Health category filters (risk/issue/depth) affect display only. They do not change the send policy.`,
   "agent-docs.healthFindingsAndCacheFriendlyEdits": "Health findings and cache-friendly edits",
@@ -73,9 +73,7 @@ Poll inspect_cache(action="job",job_id=<returned id>), respecting pollAfterMs. O
 Diff workflow: inspect_cache(action="diff_list",before?,after,cursor?,include_unchanged?) using returned snapshot references; diff_open(before?,after,old_index?,new_index?,part="body"|"header") using returned zero-based message indexes; diff_page(diff_id=<returned id>,cursor=<page.next>,fold=<returned fold id>?) for up to 20 rows. Omit before to inspect one prompt. Use returned IDs/cursors, fetch only relevant pages; expired references require fresh live/report evidence or a rerun.
 Fallback read-only surface lumicache_reports lists retained chats; read_external(item_id=<chat id>,field="report"|"live"). Writes, monitoring changes, baseline resets and send approvals are unavailable via this bridge.`,
   "agent-docs.lumiBooksCATAndTroubleshooting": "LumiBooks, CAT and troubleshooting",
-  "agent-docs.lumiBooksCacheFriendlyModeChecksLumicacheStatusAChanged": `LumiBooks Cache Friendly mode checks lumicache.status. A changed lumi_books.cache_epoch.<chatId> marks an intentional break: accept the new prefix without review/restoring the old one, then replace the baseline only after a successful reply. A non-null epoch replaces timed refresh; without an epoch the timer still applies. Connection/model changes still go through normal review.
-CAT sends raw parallel swipes outside the native interceptor. Its bridge submits each final prompt to LumiCache first. Every CAT profile has its own baseline, separate from native sends; only finished swipes advance it. Reviews run one profile at a time. Cache Diff prioritizes a waiting review, otherwise the latest inspected prompt. Policy/forced consistency apply to CAT too.
-No comparison: enable monitoring and complete a successful send. No diagnostic browser: open Lumiverse with LumiCache enabled and keep it connected. Bridge unavailable: verify installed/enabled extensions and the permissions reported by the host. Already-active diagnostic: poll/cancel its job before starting another. Expired diff: refresh evidence rather than reuse stale references. Review expiry cancels the request; retry to review again. Missing source IDs/indexes: preserve metadata in the transforming extension or disable Force cache consistency for that prompt. Context clipping: reduce fixed content/history pressure; consistency cannot exceed the model's context limit. Stable prompts are evidence of lower risk, never proof of provider cache hits.`,
+  "agent-docs.lumiBooksCacheFriendlyModeChecksLumicacheStatusAChanged": "LumiCache reads lumi_books_ko.cache_mode.<hexUser> first, then lumi_books.cache_mode.<hexUser>. A mode with cacheFriendly=true wins; Korean wins if both are enabled. Read cache_epoch.<chatId> from that same publisher and include its codexEnabled switch. Also include string epochs from anon_memory_lv.cache_epoch.<chatId> and anon_world_lv.cache_epoch.<chatId>, independently of LumiBooks mode. These optional endpoints may not be registered yet; missing or malformed epoch values add nothing. Other RPC errors propagate rather than silently approving a request. A changed, source-tagged key allows a planned break; only successful replies advance the baseline. Connection/model changes still require normal review. With no enabled LumiBooks mode and no valid memory/world epoch, the key is null and scheduled refresh applies again. LumiCache (Korean) publishes lumicache_ko.status. LumiBooks-ko must check that endpoint as well as lumicache.status to detect this fork. LumiAgent still uses lumiagent; CAT still uses another_one. \nCAT sends raw parallel swipes outside the native interceptor. Its bridge submits each final prompt to LumiCache first. Every CAT profile has its own baseline, separate from native sends; only finished swipes advance it. Reviews run one profile at a time. Cache Diff prioritizes a waiting review, otherwise the latest inspected prompt. Policy/forced consistency apply to CAT too.\nNo comparison: enable monitoring and complete a successful send. No diagnostic browser: open Lumiverse with LumiCache enabled and keep it connected. Bridge unavailable: verify installed/enabled extensions and the permissions reported by the host. Already-active diagnostic: poll/cancel its job before starting another. Expired diff: refresh evidence rather than reuse stale references. Review expiry cancels the request; retry to review again. Missing source IDs/indexes: preserve metadata in the transforming extension or disable Force cache consistency for that prompt. Context clipping: reduce fixed content/history pressure; consistency cannot exceed the model's context limit. Stable prompts are evidence of lower risk, never proof of provider cache hits.",
   "auto-refresh.theChatSModelChangedSoItsCachedPrompt": "The chat's model changed, so its cached prompt no longer applies.",
   "auto-refresh.theLastRefreshMissedTheCacheSoFurtherRefreshes": "The last refresh missed the cache, so further refreshes would not help. Try a shorter interval, or this chat may use tools that a refresh can't repeat.",
   "auto-refresh.readCachedTokens": " Read {p0} cached tokens.",
@@ -191,7 +189,6 @@ No comparison: enable monitoring and complete a successful send. No diagnostic b
   "guard.lumiCacheReviewExpiredRetrySendingToReviewItAgain": "LumiCache review expired. Retry sending to review it again.",
   "guard.cacheHasBeenBrokenAtDepth": "Cache has been broken at depth {p0}!",
   "guard.tokensWillBeRecached": "{p0} tokens will be recached \uD83D\uDCB8.",
-  "guard.lumiBooksCompactionSuccessful": "LumiBooks Compaction Successful.",
   "guard.gracefullyReCachingTokens": "Gracefully re-caching {p0} tokens \uD83D\uDC96.",
   "guard.theModelOrConnectionChanged": "The model or connection changed.",
   "guard.thePromptChangedAtDepth": "The prompt changed at depth {p0}.",
@@ -723,7 +720,8 @@ Copy: {p0}`,
   "labels.rawRole.assistant": "assistant",
   "labels.rawRole.tool": "tool",
   "labels.rawRole.function": "function",
-  "labels.rawRole.developer": "developer"
+  "labels.rawRole.developer": "developer",
+  "guard.plannedCacheRefresh": "Planned cache refresh."
 };
 
 // src/locales/ko.json
@@ -774,13 +772,13 @@ var ko_default = {
   "agent-docs.lumiCacheChecksAssembledOutgoingPromptPrefixesForCacheRisk": `LumiCache\uB294 \uC870\uD569\uB41C \uC804\uC1A1 \uD504\uB86C\uD504\uD2B8\uC758 \uC55E\uBD80\uBD84(\uD504\uB9AC\uD53D\uC2A4)\uC744 \uAC80\uC0AC\uD574 \uCE90\uC2DC \uC704\uD5D8\uC744 \uD655\uC778\uD569\uB2C8\uB2E4. \uC81C\uACF5\uC790\uC758 \uCE90\uC2DC \uC0C1\uD0DC\uB97C \uC81C\uC5B4\uD558\uAC70\uB098 \uAD00\uCC30\uD558\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4. \uC774\uD6C4 \uD638\uC2A4\uD2B8/\uC81C\uACF5\uC790\uC758 \uBCC0\uD658, \uB3C4\uAD6C, \uB9CC\uB8CC \uBC0F \uB77C\uC6B0\uD305\uB3C4 \uCE90\uC2DC\uC5D0 \uC601\uD5A5\uC744 \uC904 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
 \uD654\uBA74: \uC11C\uB78D > LumiCache (\uD55C\uAD6D\uC5B4) > \uC0C1\uD0DC \uC810\uAC80 | \uC2DC\uBBAC\uB808\uC774\uC158 | \uCE90\uC2DC \uCC28\uC774. \uD1B1\uB2C8\uBC14\uD034\uB85C \uC124\uC815\uC744 \uC5FD\uB2C8\uB2E4. \uAE30\uBCF8 \uC804\uC1A1, \uACC4\uC18D \uC4F0\uAE30, \uC7AC\uC0DD\uC131\uACFC \uC2A4\uC640\uC774\uD504\uB97C \uBAA8\uB2C8\uD130\uB9C1\uD558\uBA70 \uC2DC\uD5D8 \uC2E4\uD589\uC740 \uC81C\uC678\uD569\uB2C8\uB2E4. \uCCAB \uC131\uACF5 \uC751\uB2F5\uC774 \uBE44\uAD50 \uAE30\uC900\uC744 \uB9CC\uB4ED\uB2C8\uB2E4. \uC131\uACF5\uD55C \uC0DD\uC131\uB9CC \uAE30\uC900\uC744 \uAC31\uC2E0\uD558\uBA70 \uC911\uC9C0/\uC2E4\uD328/\uCDE8\uC18C\uB41C \uC694\uCCAD\uC740 \uAC31\uC2E0\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uAE30\uC900\uC740 \uC0AC\uC6A9\uC790/\uCC44\uD305/\uC804\uC1A1 \uC8FC\uCCB4\uBCC4\uB85C \uAD00\uB9AC\uB429\uB2C8\uB2E4.
 \uCE90\uC2DC \uCC28\uC774\uB294 \uCCAB \uC694\uCCAD/\uB3D9\uC77C/\uB05D\uC5D0 \uCD94\uAC00/\uCE90\uC2DC \uAE68\uC9D0, \uCD5C\uCD08 \uBCC0\uACBD \uBA54\uC2DC\uC9C0, \uC77C\uCE58\uD558\uB294 \uC55E\uBD80\uBD84, \uC5F0\uACB0 \uBCC0\uACBD \uBC0F \uD604\uC7AC \uC0C1\uD0DC\uB97C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. \uBA54\uC2DC\uC9C0\uB97C \uD3BC\uCCD0 \uBCF8\uBB38/\uBA54\uD0C0\uB370\uC774\uD130 \uCC28\uC774\uB97C \uD655\uC778\uD558\uACE0, \uB2E4\uC74C \uBCC0\uACBD\uC73C\uB85C \uC774\uB3D9\uD558\uAC70\uB098 \uBCC0\uACBD \uC5C6\uB294 \uC8FC\uBCC0 \uB0B4\uC6A9, \uACF5\uBC31 \uBC0F \uBCC0\uACBD \uC5C6\uB294 \uBA54\uC2DC\uC9C0\uB97C \uD45C\uC2DC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
-\u2018\uC77C\uC2DC \uC815\uC9C0 \uD6C4 \uAC80\uD1A0\u2019\uB294 \uD5C8\uC6A9 \uBC94\uC704 \uBC16\uC758 \uCE90\uC2DC \uAE68\uC9D0\uC744 \uCC28\uB2E8\uD569\uB2C8\uB2E4. \uC804\uC1A1\uD55C \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uD45C\uC2DC\uB41C \uAE30\uD55C \uC804\uC5D0 \u2018\uADF8\uB798\uB3C4 \uC804\uC1A1\u2019 \uB610\uB294 \u2018\uC804\uC1A1 \uCDE8\uC18C\u2019\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uCC3D\uC744 \uB2EB\uB294 \uAC83\uC740 \uCDE8\uC18C\uAC00 \uC544\uB2D9\uB2C8\uB2E4. \uC5F0\uACB0\uC774 \uB04A\uACA8\uB3C4 \uCC28\uB2E8\uC740 \uC720\uC9C0\uB418\uBA70, \uB9CC\uB8CC \uC804\uC5D0 \uC7AC\uC5F0\uACB0\uD558\uAC70\uB098 \uCC44\uD305\uC744 \uC5F4\uC5B4 \uAC80\uD1A0\uB97C \uBCF5\uAD6C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \u2018\uACBD\uACE0 \uD6C4 \uC804\uC1A1\u2019\uC740 \uCC28\uB2E8\uD558\uC9C0 \uC54A\uACE0 \uAE68\uC9D0 \uAE4A\uC774\uC640 \uB2E4\uC2DC \uCE90\uC2DC\uD560 \uD1A0\uD070 \uC218\uB97C \uC54C\uB9BD\uB2C8\uB2E4. LumiBooks\uC758 \uACC4\uD68D\uB41C \uCE90\uC2DC \uAE68\uC9D0\uC740 \uACBD\uACE0/\uC77C\uC2DC \uC815\uC9C0 \uBAA8\uB4DC\uC5D0\uC11C \uC774\uB97C \uCC98\uC74C \uD655\uC778\uD55C \uC804\uC1A1\uC5D0 \uC131\uACF5 \uC54C\uB9BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. \u2018\uB044\uAE30\u2019\uB294 \uBAA8\uB2C8\uD130\uB9C1\uACFC \uC77C\uAD00\uC131 \uC720\uC9C0\uB97C \uC704\uD55C \uC7AC\uC791\uC131\uC744 \uAC74\uB108\uB701\uB2C8\uB2E4. \uC81C\uACF5\uC790\uAC00 \uCE90\uC2DC \uC0AC\uC6A9\uB7C9\uC744 \uBCF4\uACE0\uD560 \uB54C, \uC774\uC804 \uC751\uB2F5\uC5D0\uC11C \uB0A8\uAE34 \uCE90\uC2DC \uD1A0\uD070\uBCF4\uB2E4 \uC77D\uC740 \uC591\uC774 \uB69C\uB837\uD558\uAC8C \uC801\uC73C\uBA74 \uC751\uB2F5 \uD6C4 \uCE90\uC2DC \uBBF8\uC2A4 \uC54C\uB9BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. \uC6D0\uC778 \uD6C4\uBCF4\uB294 \uD504\uB86C\uD504\uD2B8 \uBCC0\uACBD, \uBAA8\uB378 \uBCC0\uACBD \uB610\uB294 \uD504\uB86C\uD504\uD2B8\uAC00 \uADF8\uB300\uB85C\uC77C \uB54C\uC758 \uB9CC\uB8CC\uC785\uB2C8\uB2E4. \uC7AC\uC2DC\uC791 \uD6C4 \uCCAB \uC751\uB2F5\uC740 \uBE44\uAD50\uD560 \uC0AC\uC6A9\uB7C9\uC774 \uC5C6\uC73C\uBA70, Google \uC9C1\uC811 \uC5F0\uACB0\uC740 \uCE90\uC2DC \uC218\uCE58\uB97C \uC804\uB2EC\uD558\uB294 Lumiverse \uBE4C\uB4DC\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.
+\u2018\uC77C\uC2DC \uC815\uC9C0 \uD6C4 \uAC80\uD1A0\u2019\uB294 \uD5C8\uC6A9 \uBC94\uC704 \uBC16\uC758 \uCE90\uC2DC \uAE68\uC9D0\uC744 \uCC28\uB2E8\uD569\uB2C8\uB2E4. \uC804\uC1A1\uD55C \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uD45C\uC2DC\uB41C \uAE30\uD55C \uC804\uC5D0 \u2018\uADF8\uB798\uB3C4 \uC804\uC1A1\u2019 \uB610\uB294 \u2018\uC804\uC1A1 \uCDE8\uC18C\u2019\uB97C \uC120\uD0DD\uD558\uC138\uC694. \uCC3D\uC744 \uB2EB\uB294 \uAC83\uC740 \uCDE8\uC18C\uAC00 \uC544\uB2D9\uB2C8\uB2E4. \uC5F0\uACB0\uC774 \uB04A\uACA8\uB3C4 \uCC28\uB2E8\uC740 \uC720\uC9C0\uB418\uBA70, \uB9CC\uB8CC \uC804\uC5D0 \uC7AC\uC5F0\uACB0\uD558\uAC70\uB098 \uCC44\uD305\uC744 \uC5F4\uC5B4 \uAC80\uD1A0\uB97C \uBCF5\uAD6C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \u2018\uACBD\uACE0 \uD6C4 \uC804\uC1A1\u2019\uC740 \uCC28\uB2E8\uD558\uC9C0 \uC54A\uACE0 \uAE68\uC9D0 \uAE4A\uC774\uC640 \uB2E4\uC2DC \uCE90\uC2DC\uD560 \uD1A0\uD070 \uC218\uB97C \uC54C\uB9BD\uB2C8\uB2E4. \uC5F0\uB3D9 \uD655\uC7A5\uC758 \uACC4\uD68D\uB41C \uCE90\uC2DC \uAE68\uC9D0\uC740 \uACBD\uACE0/\uC77C\uC2DC \uC815\uC9C0 \uBAA8\uB4DC\uC5D0\uC11C \uC774\uB97C \uCC98\uC74C \uD655\uC778\uD55C \uC804\uC1A1\uC5D0 \uC131\uACF5 \uC54C\uB9BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. \u2018\uB044\uAE30\u2019\uB294 \uBAA8\uB2C8\uD130\uB9C1\uACFC \uC77C\uAD00\uC131 \uC720\uC9C0\uB97C \uC704\uD55C \uC7AC\uC791\uC131\uC744 \uAC74\uB108\uB701\uB2C8\uB2E4. \uC81C\uACF5\uC790\uAC00 \uCE90\uC2DC \uC0AC\uC6A9\uB7C9\uC744 \uBCF4\uACE0\uD560 \uB54C, \uC774\uC804 \uC751\uB2F5\uC5D0\uC11C \uB0A8\uAE34 \uCE90\uC2DC \uD1A0\uD070\uBCF4\uB2E4 \uC77D\uC740 \uC591\uC774 \uB69C\uB837\uD558\uAC8C \uC801\uC73C\uBA74 \uC751\uB2F5 \uD6C4 \uCE90\uC2DC \uBBF8\uC2A4 \uC54C\uB9BC\uC744 \uD45C\uC2DC\uD569\uB2C8\uB2E4. \uC6D0\uC778 \uD6C4\uBCF4\uB294 \uD504\uB86C\uD504\uD2B8 \uBCC0\uACBD, \uBAA8\uB378 \uBCC0\uACBD \uB610\uB294 \uD504\uB86C\uD504\uD2B8\uAC00 \uADF8\uB300\uB85C\uC77C \uB54C\uC758 \uB9CC\uB8CC\uC785\uB2C8\uB2E4. \uC7AC\uC2DC\uC791 \uD6C4 \uCCAB \uC751\uB2F5\uC740 \uBE44\uAD50\uD560 \uC0AC\uC6A9\uB7C9\uC774 \uC5C6\uC73C\uBA70, Google \uC9C1\uC811 \uC5F0\uACB0\uC740 \uCE90\uC2DC \uC218\uCE58\uB97C \uC804\uB2EC\uD558\uB294 Lumiverse \uBE4C\uB4DC\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.
 \uD1B1\uB2C8\uBC14\uD034\uC758 \u2018\uBE44\uAD50 \uAE30\uC900 \uCD08\uAE30\uD654\u2019\uB294 \uCC44\uD305\uC758 \uAE30\uBCF8 \uC804\uC1A1\uACFC CAT \uBE44\uAD50 \uAE30\uC900\uC744 \uC9C0\uC6C1\uB2C8\uB2E4. \uB2E4\uC74C \uC131\uACF5\uD55C \uC694\uCCAD\uBD80\uD130 \uC0C8\uB85C \uC2DC\uC791\uD569\uB2C8\uB2E4. \uC9C4\uD589 \uC911\uC778 \uC0DD\uC131\uC740 \uBA3C\uC800 \uC644\uB8CC\uD558\uAC70\uB098 \uC911\uC9C0\uD558\uC138\uC694. LumiAgent\uB294 \uC77C\uC2DC \uC815\uC9C0\uB41C \uC804\uC1A1\uC744 \uACB0\uC815\uD558\uAC70\uB098 \uBE44\uAD50 \uAE30\uC900\uC744 \uCD08\uAE30\uD654\uD558\uAC70\uB098 \uC124\uC815\uC744 \uBC14\uAFC0 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.`,
   "agent-docs.settingsMutableTailAndForcedConsistency": "\uC124\uC815, \uBCC0\uACBD \uD5C8\uC6A9 \uB05D\uBD80\uBD84\uACFC \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0",
   "agent-docs.settingsArePerUserEditTheGearPanelThen": `\uC124\uC815\uC740 \uC0AC\uC6A9\uC790\uBCC4\uC785\uB2C8\uB2E4. \uD1B1\uB2C8\uBC14\uD034 \uD328\uB110\uC5D0\uC11C \uD3B8\uC9D1\uD55C \uB4A4 \u2018\uC124\uC815 \uC800\uC7A5\u2019\uC744 \uB204\uB974\uC138\uC694. \uAE30\uBCF8\uAC12: mode=warn, acceptableDepth=\uBE48\uCE78(2 \uC0AC\uC6A9), acceptableTokens=null, forceConsistency=false, overflowPlacement=end, refreshEnabled=true, refreshEvery=20, autoRefreshEnabled=false, autoRefreshMinutes=10, autoRefreshLimit=3, cacheTtl=true.
 \uBCC0\uACBD \uD5C8\uC6A9 \uB05D\uBD80\uBD84: acceptableDepth\uB294 \uCD5C\uADFC \uBA54\uC2DC\uC9C0\uBD80\uD130 \uB300\uD654 \uAE30\uB85D \uC218\uB97C \uC149\uB2C8\uB2E4. 0\uC740 \uBCC0\uACBD\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC73C\uBA70 \uBE48\uCE78\uC740 \uAE30\uBCF8\uAC12 2\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uB300\uD654 \uAE30\uB85D \uD1A0\uD070 \uD55C\uB3C4\uB294 Lumiverse \uD1A0\uD06C\uB098\uC774\uC800\uB85C \uB05D\uBD80\uBD84\uC744 \uC81C\uD55C\uD558\uBA70 \uCD94\uC815\uCE58\uC77C \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uBE48\uCE78\uC774\uBA74 \uD1A0\uD070\uC740 \uACE0\uB824\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB450 \uC81C\uD55C\uC774 \uC788\uC73C\uBA74 \uD568\uAED8 \uC801\uC6A9\uD569\uB2C8\uB2E4. \uB9E8 \uC55E\uC758 \uC9C0\uC2DC\uBB38\uC740 \uB05D\uBD80\uBD84\uC5D0 \uD3EC\uD568\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB05D\uBD80\uBD84\uC5D0\uC11C \uC2DC\uC791\uB418\uB294 \uC218\uC815, \uC2A4\uC640\uC774\uD504, \uC0AD\uC81C\uB294 \uD5C8\uC6A9\uB429\uB2C8\uB2E4. \uC5F0\uACB0/\uBAA8\uB378/\uC804\uC1A1 \uACBD\uB85C \uBCC0\uACBD\uC740 \uC5EC\uC804\uD788 \uCE90\uC2DC \uAE68\uC9D0\uC785\uB2C8\uB2E4.
 \u2018\uCE90\uC2DC \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\u2019\uB294 \uC774\uC804\uC5D0 \uC804\uC1A1\uD55C \uBCF4\uD638 \uB300\uC0C1 \uC55E\uBD80\uBD84, \uC9C0\uC2DC\uBB38/\uB85C\uC5B4\uC640 \uAE30\uC874 \uB300\uD654 \uB0B4\uC6A9\uC744 \uBCF5\uC6D0\uD558\uBA70 \uC0C8\uB85C \uCD94\uAC00\uB41C \uAE30\uB85D\uC740 \uC720\uC9C0\uD569\uB2C8\uB2E4. \uBC94\uC704 \uBC16\uC758 \uC0C8 \uC0BD\uC785 \uB0B4\uC6A9\uC740 \uB9C8\uC9C0\uB9C9 \uBA54\uC2DC\uC9C0 \uB4A4(end) \uB610\uB294 \uD5C8\uC6A9 \uACBD\uACC4(boundary)\uB85C \uC62E\uAE41\uB2C8\uB2E4. \uC218\uC815/\uC2A4\uC640\uC774\uD504\uB85C \uC804\uC1A1 \uD14D\uC2A4\uD2B8\uAC00 \uBC14\uB010 \uBA54\uC2DC\uC9C0\uBD80\uD130 \uC774\uD6C4 \uB0B4\uC6A9\uC740 \uACE0\uC815\uC744 \uD574\uC81C\uD558\uACE0 \uADF8\uBCF4\uB2E4 \uC624\uB798\uB41C \uBA54\uC2DC\uC9C0\uB9CC \uACE0\uC815\uD569\uB2C8\uB2E4. \uC624\uB798\uB41C \uAE30\uB85D\uC5D0 \uACE0\uC815 \uC9C0\uC2DC\uBB38\uC774 \uB0A8\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uC6D0\uBCF8 \uBA54\uC2DC\uC9C0 ID\uC640 \uC778\uB371\uC2A4\uAC00 \uD544\uC694\uD558\uBA70 \uB2E4\uB978 \uD655\uC7A5\uC774 \uC81C\uAC70\uD558\uBA74 \uC2E4\uD328\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uCEE8\uD14D\uC2A4\uD2B8 \uD55C\uB3C4\uB294 \uACC4\uC18D \uC801\uC6A9\uB429\uB2C8\uB2E4.
-\u2018\uC608\uC57D\uB41C \uCE90\uC2DC \uAE68\uC9D0 \uD5C8\uC6A9\u2019\uC740 refreshEvery\uD68C \uC131\uACF5 \uC751\uB2F5 \uD6C4 \uD604\uC7AC \uB0B4\uC6A9\uC744 \uBC1B\uC544\uB4E4\uC774\uACE0 \uB2E4\uC74C \uC131\uACF5 \uC2DC \uC0C8 \uAE30\uC900\uC744 \uB9CC\uB4ED\uB2C8\uB2E4. \uACE0\uC815\uD55C \uB0B4\uC6A9\uC744 \uD574\uC81C\uD558\uB294 \uAE30\uB2A5\uC774\uBBC0\uB85C \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uC5D0\uC11C\uB9CC \uC791\uB3D9\uD569\uB2C8\uB2E4. LumiBooks \uCE90\uC2DC \uCE5C\uD654 \uBAA8\uB4DC\uC5D0\uC11C\uB294 epoch\uAC00 \uD0C0\uC774\uBA38\uB97C \uB300\uC2E0\uD569\uB2C8\uB2E4. \uC5F0\uACB0 \uBCC0\uACBD\uC740 \uC5EC\uC804\uD788 \uC77C\uBC18 \uAC80\uD1A0\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. \u2018\uBE44\uAD50 \uAE30\uC900 \uCD08\uAE30\uD654\u2019\uB294 \uB2E4\uC74C \uC131\uACF5 \uC804\uC1A1\uC5D0 \uD604\uC7AC \uB0B4\uC6A9\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4.
+\u2018\uC608\uC57D\uB41C \uCE90\uC2DC \uAE68\uC9D0 \uD5C8\uC6A9\u2019\uC740 refreshEvery\uD68C \uC131\uACF5 \uC751\uB2F5 \uD6C4 \uD604\uC7AC \uB0B4\uC6A9\uC744 \uBC1B\uC544\uB4E4\uC774\uACE0 \uB2E4\uC74C \uC131\uACF5 \uC2DC \uC0C8 \uAE30\uC900\uC744 \uB9CC\uB4ED\uB2C8\uB2E4. \uACE0\uC815\uD55C \uB0B4\uC6A9\uC744 \uD574\uC81C\uD558\uB294 \uAE30\uB2A5\uC774\uBBC0\uB85C \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uC5D0\uC11C\uB9CC \uC791\uB3D9\uD569\uB2C8\uB2E4. \uCF1C\uC9C4 LumiBooks \uCE90\uC2DC \uCE5C\uD654 \uBAA8\uB4DC\uB098 \uBA54\uBAA8\uB9AC \uB77C\uC774\uBE0C\uB7EC\uB9AC\xB7\uC138\uACC4 \uBCF4\uAD00\uC18C\uC758 \uC720\uD6A8\uD55C epoch\uAC00 \uC788\uC73C\uBA74 \uD0C0\uC774\uBA38\uB97C \uB300\uC2E0\uD569\uB2C8\uB2E4. \uC5F0\uACB0 \uBCC0\uACBD\uC740 \uC5EC\uC804\uD788 \uC77C\uBC18 \uAC80\uD1A0\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4. \u2018\uBE44\uAD50 \uAE30\uC900 \uCD08\uAE30\uD654\u2019\uB294 \uB2E4\uC74C \uC131\uACF5 \uC804\uC1A1\uC5D0 \uD604\uC7AC \uB0B4\uC6A9\uC744 \uC801\uC6A9\uD569\uB2C8\uB2E4.
 \u2018\uCE90\uC2DC \uC720\uC9C0\u2019(autoRefreshEnabled)\uB294 \uC0AC\uC6A9\uC790\uAC00 \uB9C8\uC9C0\uB9C9\uC73C\uB85C \uC804\uC1A1\uD55C \uCC44\uD305\uC758 \uB9C8\uC9C0\uB9C9 \uC131\uACF5 \uD504\uB86C\uD504\uD2B8\uB97C \uCD5C\uC18C \uCD9C\uB825\uC73C\uB85C autoRefreshMinutes\uBD84\uB9C8\uB2E4, \uC751\uB2F5\uB2F9 \uCD5C\uB300 autoRefreshLimit\uD68C \uB2E4\uC2DC \uBCF4\uB0C5\uB2C8\uB2E4. \uB9E4\uBC88 \uC694\uAE08\uC774 \uBC1C\uC0DD\uD569\uB2C8\uB2E4. \uC785\uB825\uCC3D \uC11C\uB78D\uC774\uB098 \uC124\uC815\uC5D0\uC11C \uCF1C\uACE0 \uB04C \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uC2E4\uD589 \uC911\uC5D0\uB294 \uC785\uB825\uCC3D \uC704\uC5D0 \uD68C\uC804 \uD45C\uC2DC\uC640 \uAE30\uB2A5\uC744 \uB044\uB294 \u2018\uC911\uC9C0\u2019 \uBC84\uD2BC\uC774 \uB098\uD0C0\uB0A9\uB2C8\uB2E4. \uC0C8 \uC751\uB2F5\uC740 \uD69F\uC218\uB97C \uB2E4\uC2DC \uC2DC\uC791\uD558\uACE0 \uBA54\uC2DC\uC9C0 \uC0AD\uC81C\uB294 \uD604\uC7AC \uC2E4\uD589\uC744 \uC911\uC9C0\uD569\uB2C8\uB2E4. \uCE90\uC2DC \uBBF8\uC2A4, \uC624\uB958 \uB610\uB294 \uBAA8\uB378 \uBCC0\uACBD \uC2DC\uC5D0\uB3C4 \uC911\uC9C0\uD569\uB2C8\uB2E4. \uBAA8\uB2C8\uD130\uB9C1\uC774 \uCF1C\uC838 \uC788\uC5B4\uC57C \uD558\uBA70 \uAE30\uBCF8 \uB3C4\uAD6C \uC0AC\uC6A9\uC740 \uC7AC\uD604\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.
 \uC0C1\uD0DC \uC810\uAC80 \uBD84\uB958 \uD544\uD130(risk/issue/depth)\uB294 \uD45C\uC2DC\uB9CC \uBC14\uAFB8\uBA70 \uC804\uC1A1 \uC815\uCC45\uC5D0\uB294 \uC601\uD5A5\uC744 \uC8FC\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.`,
   "agent-docs.healthFindingsAndCacheFriendlyEdits": "\uC0C1\uD0DC \uC810\uAC80 \uACB0\uACFC\uC640 \uCE90\uC2DC \uCE5C\uD654\uC801 \uC218\uC815",
@@ -800,9 +798,7 @@ inspect_cache(action="live"|"report",chat_id)\uB294 \uD604\uC7AC \uC810\uAC80/\u
 \uCC28\uC774 \uD655\uC778: \uBC18\uD658\uB41C \uC2A4\uB0C5\uC0F7 \uCC38\uC870\uB85C inspect_cache(action="diff_list",before?,after,cursor?,include_unchanged?)\uB97C \uC0AC\uC6A9\uD569\uB2C8\uB2E4. \uBC18\uD658\uB41C 0\uBD80\uD130 \uC2DC\uC791\uD558\uB294 \uBA54\uC2DC\uC9C0 \uC778\uB371\uC2A4\uB85C diff_open(before?,after,old_index?,new_index?,part="body"|"header")\uC744 \uD638\uCD9C\uD569\uB2C8\uB2E4. diff_page(diff_id=<\uBC18\uD658\uB41C ID>,cursor=<page.next>,fold=<\uBC18\uD658\uB41C fold ID>?)\uB294 \uCD5C\uB300 20\uD589\uC744 \uC77D\uC2B5\uB2C8\uB2E4. \uD55C \uD504\uB86C\uD504\uD2B8\uB9CC \uBCF4\uB824\uBA74 before\uB97C \uC0DD\uB7B5\uD558\uC138\uC694. \uBC18\uD658\uB41C ID/\uCEE4\uC11C\uB85C \uD544\uC694\uD55C \uD398\uC774\uC9C0\uB9CC \uC77D\uC73C\uC138\uC694. \uCC38\uC870\uAC00 \uB9CC\uB8CC\uB418\uBA74 \uC0C8\uB85C\uC6B4 live/report \uADFC\uAC70\uB97C \uC5BB\uAC70\uB098 \uC7AC\uC2E4\uD589\uD574\uC57C \uD569\uB2C8\uB2E4.
 \uB300\uCCB4 \uC77D\uAE30 \uC804\uC6A9 \uC601\uC5ED lumicache_reports\uB294 \uBCF4\uAD00\uB41C \uCC44\uD305\uC744 \uB098\uC5F4\uD569\uB2C8\uB2E4. read_external(item_id=<\uCC44\uD305 ID>,field="report"|"live")\uB85C \uC77D\uC2B5\uB2C8\uB2E4. \uC774 \uC5F0\uACB0\uC5D0\uC11C\uB294 \uC4F0\uAE30, \uBAA8\uB2C8\uD130\uB9C1 \uBCC0\uACBD, \uAE30\uC900 \uCD08\uAE30\uD654\uC640 \uC804\uC1A1 \uC2B9\uC778\uC744 \uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.`,
   "agent-docs.lumiBooksCATAndTroubleshooting": "LumiBooks, CAT \uC5F0\uB3D9\uACFC \uBB38\uC81C \uD574\uACB0",
-  "agent-docs.lumiBooksCacheFriendlyModeChecksLumicacheStatusAChanged": `\uC6D0\uBCF8 \uC5F0\uB3D9 \uADDC\uC57D\uC5D0\uC11C LumiBooks \uCE90\uC2DC \uCE5C\uD654 \uBAA8\uB4DC\uB294 lumicache.status\uB97C \uD655\uC778\uD569\uB2C8\uB2E4. lumi_books.cache_epoch.<chatId>\uAC00 \uBC14\uB00C\uBA74 \uC758\uB3C4\uC801\uC778 \uCE90\uC2DC \uAE68\uC9D0\uC73C\uB85C \uAC04\uC8FC\uD569\uB2C8\uB2E4. \uAC80\uD1A0\uD558\uAC70\uB098 \uC774\uC804 \uB0B4\uC6A9\uC744 \uBCF5\uC6D0\uD558\uC9C0 \uC54A\uACE0 \uC0C8 \uD504\uB86C\uD504\uD2B8 \uC55E\uBD80\uBD84(\uD504\uB9AC\uD53D\uC2A4)\uC744 \uBC1B\uC544\uB4E4\uC778 \uB4A4, \uC751\uB2F5\uC774 \uC131\uACF5\uD55C \uACBD\uC6B0\uC5D0\uB9CC \uBE44\uAD50 \uAE30\uC900\uC744 \uAD50\uCCB4\uD569\uB2C8\uB2E4. null\uC774 \uC544\uB2CC epoch\uB294 \uC8FC\uAE30\uC801 \uAC31\uC2E0\uC744 \uB300\uC2E0\uD558\uBA70, \uC5C6\uC73C\uBA74 \uD0C0\uC774\uBA38\uAC00 \uACC4\uC18D \uC801\uC6A9\uB429\uB2C8\uB2E4. \uC5F0\uACB0/\uBAA8\uB378 \uBCC0\uACBD\uC740 \uC5EC\uC804\uD788 \uC77C\uBC18 \uAC80\uD1A0\uB97C \uAC70\uCE69\uB2C8\uB2E4. \uD55C\uAD6D\uC5B4\uD310\uC740 \uBCC4\uB3C4 \uD655\uC7A5 ID\uB97C \uC0AC\uC6A9\uD558\uBBC0\uB85C \uB2E4\uB978 \uD655\uC7A5\uC774 \uC6D0\uBCF8 ID\uB97C \uACE0\uC815 \uC0AC\uC6A9\uD55C\uB2E4\uBA74 \uD55C\uAD6D\uC5B4\uD310\uACFC\uC758 \uC5F0\uB3D9\uC744 \uBCC4\uB3C4\uB85C \uC9C0\uC6D0\uD574\uC57C \uD569\uB2C8\uB2E4.
-CAT\uB294 \uAE30\uBCF8 \uC778\uD130\uC149\uD130 \uBC16\uC5D0\uC11C \uBCD1\uB82C \uC2A4\uC640\uC774\uD504 \uC694\uCCAD\uC744 \uBCF4\uB0C5\uB2C8\uB2E4. \uC5F0\uB3D9 \uC2DC \uAC01 \uCD5C\uC885 \uD504\uB86C\uD504\uD2B8\uB97C \uBA3C\uC800 LumiCache\uC5D0 \uC81C\uCD9C\uD569\uB2C8\uB2E4. CAT \uD504\uB85C\uD544\uB9C8\uB2E4 \uAE30\uBCF8 \uC804\uC1A1\uACFC \uBCC4\uB3C4\uC758 \uAE30\uC900\uC774 \uC788\uC73C\uBA70 \uC644\uB8CC\uB41C \uC2A4\uC640\uC774\uD504\uB9CC \uAC31\uC2E0\uD569\uB2C8\uB2E4. \uAC80\uD1A0\uB294 \uD504\uB85C\uD544 \uD558\uB098\uC529 \uC9C4\uD589\uD569\uB2C8\uB2E4. \uCE90\uC2DC \uCC28\uC774\uB294 \uB300\uAE30 \uC911\uC778 \uAC80\uD1A0\uB97C \uC6B0\uC120 \uD45C\uC2DC\uD558\uBA70, \uC5C6\uC73C\uBA74 \uCD5C\uADFC \uAC80\uC0AC \uD504\uB86C\uD504\uD2B8\uB97C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. CAT\uC5D0\uB3C4 \uC815\uCC45\uACFC \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uAC00 \uC801\uC6A9\uB429\uB2C8\uB2E4.
-\uBE44\uAD50 \uC5C6\uC74C: \uBAA8\uB2C8\uD130\uB9C1\uC744 \uCF1C\uACE0 \uC751\uB2F5\uC744 \uC131\uACF5\uC801\uC73C\uB85C \uC644\uB8CC\uD558\uC138\uC694. \uC9C4\uB2E8 \uBE0C\uB77C\uC6B0\uC800 \uC5C6\uC74C: LumiCache\uB97C \uCF20 Lumiverse\uB97C \uC5F4\uACE0 \uC5F0\uACB0\uC744 \uC720\uC9C0\uD558\uC138\uC694. \uC5F0\uB3D9 \uBD88\uAC00: \uC124\uCE58/\uD65C\uC131\uD654\uB41C \uD655\uC7A5\uACFC \uD638\uC2A4\uD2B8\uAC00 \uBCF4\uACE0\uD55C \uAD8C\uD55C\uC744 \uD655\uC778\uD558\uC138\uC694. \uC9C4\uB2E8 \uC2E4\uD589 \uC911: \uD574\uB2F9 \uC791\uC5C5\uC744 \uD655\uC778/\uCDE8\uC18C\uD55C \uB4A4 \uC2DC\uC791\uD558\uC138\uC694. \uCC28\uC774 \uB9CC\uB8CC: \uC624\uB798\uB41C \uCC38\uC870 \uB300\uC2E0 \uADFC\uAC70\uB97C \uC0C8\uB85C\uACE0\uCE68\uD558\uC138\uC694. \uAC80\uD1A0 \uB9CC\uB8CC\uB294 \uC694\uCCAD\uC744 \uCDE8\uC18C\uD558\uBBC0\uB85C \uB2E4\uC2DC \uC804\uC1A1\uD574 \uAC80\uD1A0\uD558\uC138\uC694. \uC6D0\uBCF8 ID/\uC778\uB371\uC2A4 \uC5C6\uC74C: \uBCC0\uD658 \uD655\uC7A5\uC5D0\uC11C \uBA54\uD0C0\uB370\uC774\uD130\uB97C \uBCF4\uC874\uD558\uAC70\uB098 \uD574\uB2F9 \uD504\uB86C\uD504\uD2B8\uC758 \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uB97C \uB044\uC138\uC694. \uCEE8\uD14D\uC2A4\uD2B8 \uC798\uB9BC: \uACE0\uC815 \uB0B4\uC6A9\uACFC \uAE30\uB85D \uBD80\uB2F4\uC744 \uC904\uC774\uC138\uC694. \uC77C\uAD00\uC131 \uC720\uC9C0\uB294 \uBAA8\uB378\uC758 \uCEE8\uD14D\uC2A4\uD2B8 \uD55C\uB3C4\uB97C \uB118\uAE38 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uD504\uB86C\uD504\uD2B8\uAC00 \uC548\uC815\uC801\uC778 \uAC83\uC740 \uC704\uD5D8\uC774 \uB0AE\uB2E4\uB294 \uADFC\uAC70\uC774\uBA70 \uC81C\uACF5\uC790\uC758 \uCE90\uC2DC \uC801\uC911\uC744 \uC785\uC99D\uD558\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4.`,
+  "agent-docs.lumiBooksCacheFriendlyModeChecksLumicacheStatusAChanged": "LumiCache\uB294 lumi_books_ko.cache_mode.<hexUser>\uB97C \uBA3C\uC800 \uC77D\uACE0 lumi_books.cache_mode.<hexUser>\uB3C4 \uD655\uC778\uD569\uB2C8\uB2E4. cacheFriendly=true\uC778 \uBAA8\uB4DC\uB97C \uC6B0\uC120\uD558\uBA70 \uB458 \uB2E4 \uCF1C\uC838 \uC788\uC73C\uBA74 \uD55C\uAD6D\uC5B4\uD310\uC744 \uC120\uD0DD\uD569\uB2C8\uB2E4. \uC120\uD0DD\uD55C \uAC8C\uC2DC\uC790\uC758 cache_epoch.<chatId>\uC640 codexEnabled \uC0C1\uD0DC\uB97C \uD568\uAED8 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. LumiBooks \uBAA8\uB4DC\uC640 \uAD00\uACC4\uC5C6\uC774 anon_memory_lv.cache_epoch.<chatId> \uBC0F anon_world_lv.cache_epoch.<chatId>\uC758 \uBB38\uC790\uC5F4 epoch\uB3C4 \uD569\uCE69\uB2C8\uB2E4. \uC544\uC9C1 \uB4F1\uB85D\uB418\uC9C0 \uC54A\uC740 \uC120\uD0DD\uC801 \uC5D4\uB4DC\uD3EC\uC778\uD2B8\uB098 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC740 epoch \uAC12\uC740 \uBB34\uC2DC\uD569\uB2C8\uB2E4. \uADF8 \uBC16\uC758 RPC \uC624\uB958\uB294 \uC804\uC1A1\uC744 \uC784\uC758\uB85C \uC2B9\uC778\uD558\uC9C0 \uC54A\uB3C4\uB85D \uADF8\uB300\uB85C \uC804\uB2EC\uD569\uB2C8\uB2E4. \uAC8C\uC2DC\uC790\uC640 \uAC12\uC744 \uBB36\uC5B4 \uC77C\uC815\uD55C \uC21C\uC11C\uC758 \uACC4\uD68D\uB41C \uCE90\uC2DC \uAE68\uC9D0 \uD0A4\uB97C \uB9CC\uB4ED\uB2C8\uB2E4. \uD0A4\uAC00 \uBC14\uB00C\uBA74 \uAC80\uD1A0\uD558\uAC70\uB098 \uC774\uC804 \uB0B4\uC6A9\uC744 \uBCF5\uC6D0\uD558\uC9C0 \uC54A\uACE0 \uC0C8 \uD504\uB86C\uD504\uD2B8 \uC55E\uBD80\uBD84(\uD504\uB9AC\uD53D\uC2A4)\uC744 \uBC1B\uC544\uB4E4\uC774\uBA70, \uC751\uB2F5\uC774 \uC131\uACF5\uD55C \uACBD\uC6B0\uC5D0\uB9CC \uBE44\uAD50 \uAE30\uC900\uC744 \uAC31\uC2E0\uD569\uB2C8\uB2E4. \uC5F0\uACB0/\uBAA8\uB378 \uBCC0\uACBD\uC740 \uC5EC\uC804\uD788 \uC77C\uBC18 \uAC80\uD1A0\uB97C \uAC70\uCE69\uB2C8\uB2E4. \uCF1C\uC9C4 LumiBooks \uBAA8\uB4DC\uC640 \uC720\uD6A8\uD55C \uBA54\uBAA8\uB9AC\xB7\uC138\uACC4 \uBCF4\uAD00\uC18C epoch\uAC00 \uBAA8\uB450 \uC5C6\uC73C\uBA74 \uD0A4\uB294 null\uC774\uBA70 \uC8FC\uAE30\uC801 \uAC31\uC2E0\uC774 \uB2E4\uC2DC \uC801\uC6A9\uB429\uB2C8\uB2E4. \uC6D0\uBCF8 LumiBooks\uB9CC \uC0AC\uC6A9\uD558\uB294 \uACBD\uC6B0\uC5D0\uB294 \uC800\uC7A5\uB41C \uBE44\uAD50 \uAE30\uC900\uACFC \uD638\uD658\uB418\uB3C4\uB85D \uAE30\uC874 \uD0A4 \uD615\uC2DD\uC744 \uC720\uC9C0\uD569\uB2C8\uB2E4. \uD55C\uAD6D\uC5B4\uD310\uC740 lumicache_ko.status\uB97C \uAC8C\uC2DC\uD558\uBBC0\uB85C LumiBooks \uD55C\uAD6D\uC5B4\uD310\uB3C4 lumicache.status\uC640 \uD568\uAED8 \uC774\uB97C \uD655\uC778\uD574\uC57C \uAC10\uC9C0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. LumiAgent \uC2DD\uBCC4\uC790\uB294 lumiagent, CAT\uB294 another_one\uC744 \uC720\uC9C0\uD558\uBA70 \uC874\uC7AC\uD558\uC9C0 \uC54A\uB294 \uD55C\uAD6D\uC5B4\uD310 \uD638\uCD9C\uC790\uB294 \uCD94\uAC00\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.\nCAT\uB294 \uAE30\uBCF8 \uC778\uD130\uC149\uD130 \uBC16\uC5D0\uC11C \uBCD1\uB82C \uC2A4\uC640\uC774\uD504 \uC694\uCCAD\uC744 \uBCF4\uB0C5\uB2C8\uB2E4. \uC5F0\uB3D9 \uC2DC \uAC01 \uCD5C\uC885 \uD504\uB86C\uD504\uD2B8\uB97C \uBA3C\uC800 LumiCache\uC5D0 \uC81C\uCD9C\uD569\uB2C8\uB2E4. CAT \uD504\uB85C\uD544\uB9C8\uB2E4 \uAE30\uBCF8 \uC804\uC1A1\uACFC \uBCC4\uB3C4\uC758 \uAE30\uC900\uC774 \uC788\uC73C\uBA70 \uC644\uB8CC\uB41C \uC2A4\uC640\uC774\uD504\uB9CC \uAC31\uC2E0\uD569\uB2C8\uB2E4. \uAC80\uD1A0\uB294 \uD504\uB85C\uD544 \uD558\uB098\uC529 \uC9C4\uD589\uD569\uB2C8\uB2E4. \uCE90\uC2DC \uCC28\uC774\uB294 \uB300\uAE30 \uC911\uC778 \uAC80\uD1A0\uB97C \uC6B0\uC120 \uD45C\uC2DC\uD558\uBA70, \uC5C6\uC73C\uBA74 \uCD5C\uADFC \uAC80\uC0AC \uD504\uB86C\uD504\uD2B8\uB97C \uBCF4\uC5EC \uC90D\uB2C8\uB2E4. CAT\uC5D0\uB3C4 \uC815\uCC45\uACFC \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uAC00 \uC801\uC6A9\uB429\uB2C8\uB2E4.\n\uBE44\uAD50 \uC5C6\uC74C: \uBAA8\uB2C8\uD130\uB9C1\uC744 \uCF1C\uACE0 \uC751\uB2F5\uC744 \uC131\uACF5\uC801\uC73C\uB85C \uC644\uB8CC\uD558\uC138\uC694. \uC9C4\uB2E8 \uBE0C\uB77C\uC6B0\uC800 \uC5C6\uC74C: LumiCache\uB97C \uCF20 Lumiverse\uB97C \uC5F4\uACE0 \uC5F0\uACB0\uC744 \uC720\uC9C0\uD558\uC138\uC694. \uC5F0\uB3D9 \uBD88\uAC00: \uC124\uCE58/\uD65C\uC131\uD654\uB41C \uD655\uC7A5\uACFC \uD638\uC2A4\uD2B8\uAC00 \uBCF4\uACE0\uD55C \uAD8C\uD55C\uC744 \uD655\uC778\uD558\uC138\uC694. \uC9C4\uB2E8 \uC2E4\uD589 \uC911: \uD574\uB2F9 \uC791\uC5C5\uC744 \uD655\uC778/\uCDE8\uC18C\uD55C \uB4A4 \uC2DC\uC791\uD558\uC138\uC694. \uCC28\uC774 \uB9CC\uB8CC: \uC624\uB798\uB41C \uCC38\uC870 \uB300\uC2E0 \uADFC\uAC70\uB97C \uC0C8\uB85C\uACE0\uCE68\uD558\uC138\uC694. \uAC80\uD1A0 \uB9CC\uB8CC\uB294 \uC694\uCCAD\uC744 \uCDE8\uC18C\uD558\uBBC0\uB85C \uB2E4\uC2DC \uC804\uC1A1\uD574 \uAC80\uD1A0\uD558\uC138\uC694. \uC6D0\uBCF8 ID/\uC778\uB371\uC2A4 \uC5C6\uC74C: \uBCC0\uD658 \uD655\uC7A5\uC5D0\uC11C \uBA54\uD0C0\uB370\uC774\uD130\uB97C \uBCF4\uC874\uD558\uAC70\uB098 \uD574\uB2F9 \uD504\uB86C\uD504\uD2B8\uC758 \uC77C\uAD00\uC131 \uAC15\uC81C \uC720\uC9C0\uB97C \uB044\uC138\uC694. \uCEE8\uD14D\uC2A4\uD2B8 \uC798\uB9BC: \uACE0\uC815 \uB0B4\uC6A9\uACFC \uAE30\uB85D \uBD80\uB2F4\uC744 \uC904\uC774\uC138\uC694. \uC77C\uAD00\uC131 \uC720\uC9C0\uB294 \uBAA8\uB378\uC758 \uCEE8\uD14D\uC2A4\uD2B8 \uD55C\uB3C4\uB97C \uB118\uAE38 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uD504\uB86C\uD504\uD2B8\uAC00 \uC548\uC815\uC801\uC778 \uAC83\uC740 \uC704\uD5D8\uC774 \uB0AE\uB2E4\uB294 \uADFC\uAC70\uC774\uBA70 \uC81C\uACF5\uC790\uC758 \uCE90\uC2DC \uC801\uC911\uC744 \uC785\uC99D\uD558\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4.",
   "auto-refresh.theChatSModelChangedSoItsCachedPrompt": "\uCC44\uD305 \uBAA8\uB378\uC774 \uBCC0\uACBD\uB418\uC5B4 \uAE30\uC874 \uCE90\uC2DC \uD504\uB86C\uD504\uD2B8\uB97C \uB354 \uC774\uC0C1 \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.",
   "auto-refresh.theLastRefreshMissedTheCacheSoFurtherRefreshes": "\uB9C8\uC9C0\uB9C9 \uAC31\uC2E0\uC5D0\uC11C \uCE90\uC2DC\uB97C \uC0AC\uC6A9\uD558\uC9C0 \uBABB\uD574 \uCD94\uAC00 \uAC31\uC2E0\uC744 \uC911\uB2E8\uD569\uB2C8\uB2E4. \uAC04\uACA9\uC744 \uC904\uC5EC \uBCF4\uC138\uC694. \uC774 \uCC44\uD305\uC5D0 \uAC31\uC2E0\uC73C\uB85C \uC7AC\uD604\uD560 \uC218 \uC5C6\uB294 \uB3C4\uAD6C\uAC00 \uC0AC\uC6A9\uB418\uC5C8\uC744 \uC218\uB3C4 \uC788\uC2B5\uB2C8\uB2E4.",
   "auto-refresh.readCachedTokens": " \uCE90\uC2DC\uC5D0\uC11C {p0}\uD1A0\uD070\uC744 \uC77D\uC5C8\uC2B5\uB2C8\uB2E4.",
@@ -918,7 +914,6 @@ CAT\uB294 \uAE30\uBCF8 \uC778\uD130\uC149\uD130 \uBC16\uC5D0\uC11C \uBCD1\uB82C 
   "guard.lumiCacheReviewExpiredRetrySendingToReviewItAgain": "LumiCache \uAC80\uD1A0 \uC2DC\uAC04\uC774 \uB9CC\uB8CC\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uB2E4\uC2DC \uC804\uC1A1\uD574 \uAC80\uD1A0\uD558\uC138\uC694.",
   "guard.cacheHasBeenBrokenAtDepth": "\uAE4A\uC774 {p0}\uC5D0\uC11C \uCE90\uC2DC \uAE68\uC9D0!",
   "guard.tokensWillBeRecached": "{p0}\uD1A0\uD070\uC744 \uB2E4\uC2DC \uCE90\uC2DC\uD569\uB2C8\uB2E4 \uD83D\uDCB8.",
-  "guard.lumiBooksCompactionSuccessful": "LumiBooks \uC555\uCD95 \uC644\uB8CC.",
   "guard.gracefullyReCachingTokens": "{p0}\uD1A0\uD070\uC744 \uC0C8\uB85C \uCE90\uC2DC\uD569\uB2C8\uB2E4 \uD83D\uDC96.",
   "guard.theModelOrConnectionChanged": "\uBAA8\uB378 \uB610\uB294 \uC5F0\uACB0\uC774 \uBCC0\uACBD\uB418\uC5C8\uC2B5\uB2C8\uB2E4.",
   "guard.thePromptChangedAtDepth": "\uAE4A\uC774 {p0}\uC5D0\uC11C \uD504\uB86C\uD504\uD2B8\uAC00 \uBCC0\uACBD\uB418\uC5C8\uC2B5\uB2C8\uB2E4.",
@@ -1450,7 +1445,8 @@ CAT\uB294 \uAE30\uBCF8 \uC778\uD130\uC149\uD130 \uBC16\uC5D0\uC11C \uBCD1\uB82C 
   "labels.rawRole.assistant": "\uC5B4\uC2DC\uC2A4\uD134\uD2B8",
   "labels.rawRole.tool": "\uB3C4\uAD6C",
   "labels.rawRole.function": "\uD568\uC218",
-  "labels.rawRole.developer": "\uAC1C\uBC1C\uC790"
+  "labels.rawRole.developer": "\uAC1C\uBC1C\uC790",
+  "guard.plannedCacheRefresh": "\uACC4\uD68D\uB41C \uCE90\uC2DC \uAC31\uC2E0."
 };
 
 // src/i18n/index.ts
@@ -1472,6 +1468,74 @@ function createTranslator(locale = DEFAULT_LOCALE, catalogs = BUNDLED_CATALOGS) 
 }
 var APP_LOCALE = "ko";
 var t = createTranslator(APP_LOCALE);
+
+// src/shared.ts
+var DEFAULT_ACCEPTABLE_DEPTH = 2;
+var DEFAULT_SETTINGS = {
+  mode: "warn",
+  acceptableDepth: null,
+  acceptableTokens: null,
+  forceConsistency: false,
+  overflowPlacement: "end",
+  refreshEnabled: true,
+  refreshEvery: 20,
+  autoRefreshEnabled: false,
+  autoRefreshMinutes: 10,
+  autoRefreshLimit: 3,
+  cacheTtl: true,
+  hiddenCategories: []
+};
+var COVERAGE = t("shared.comparesAssembledPromptsBeforeSendingLaterHostProviderChanges");
+function errorText(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+var LUMIBOOKS_IDS = ["lumi_books_ko", "lumi_books"];
+var cacheModeEndpoint = (user, publisher = LUMIBOOKS_IDS[0]) => `${publisher}.cache_mode.${Array.from(new TextEncoder().encode(user), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+
+// src/integrations.ts
+var PLANNED_BREAK_IDS = ["anon_memory_lv", "anon_world_lv"];
+var isMissingEndpoint = (error) => /not registered/i.test(errorText(error));
+async function readOptionalEndpoint(api, endpoint) {
+  try {
+    return { value: await api.rpcPool.read(endpoint) };
+  } catch (error) {
+    if (isMissingEndpoint(error))
+      return null;
+    throw error;
+  }
+}
+function record(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+async function readLumiBooksMode(api, user) {
+  let first = null;
+  for (const publisher of LUMIBOOKS_IDS) {
+    const result = await readOptionalEndpoint(api, cacheModeEndpoint(user, publisher));
+    if (!result)
+      continue;
+    const candidate = { publisher, mode: record(result.value) };
+    if (candidate.mode?.cacheFriendly === true)
+      return candidate;
+    first ??= candidate;
+  }
+  return first;
+}
+async function plannedBreakEpoch(api, user, chatId) {
+  const parts = [];
+  const books = await readLumiBooksMode(api, user);
+  if (books?.mode?.cacheFriendly === true) {
+    const epoch = record((await readOptionalEndpoint(api, `${books.publisher}.cache_epoch.${chatId}`))?.value)?.epoch;
+    parts.push([books.publisher, books.mode.codexEnabled === false ? "no-codex" : "codex", typeof epoch === "string" ? epoch : ""]);
+  }
+  for (const publisher of PLANNED_BREAK_IDS) {
+    const epoch = record((await readOptionalEndpoint(api, `${publisher}.cache_epoch.${chatId}`))?.value)?.epoch;
+    if (typeof epoch === "string")
+      parts.push([publisher, epoch]);
+  }
+  if (parts.length === 1 && parts[0][0] === "lumi_books")
+    return `${parts[0][1]}:${parts[0][2]}`;
+  return parts.length ? JSON.stringify(parts) : null;
+}
 
 // src/baseline.ts
 import { createHash } from "crypto";
@@ -4138,28 +4202,6 @@ function buildTimeline(before, beforeOutline, after, afterOutline, comparison, t
   return { rows, kept: sum("kept", "base"), rewritten: sum("rewritten", "changed", "added"), added: sum("new"), problems: rows.filter((item) => ["changed", "added", "removed"].includes(item.status)).length, tolerated, routeChanged: comparison.routeChanged };
 }
 
-// src/shared.ts
-var DEFAULT_ACCEPTABLE_DEPTH = 2;
-var DEFAULT_SETTINGS = {
-  mode: "warn",
-  acceptableDepth: null,
-  acceptableTokens: null,
-  forceConsistency: false,
-  overflowPlacement: "end",
-  refreshEnabled: true,
-  refreshEvery: 20,
-  autoRefreshEnabled: false,
-  autoRefreshMinutes: 10,
-  autoRefreshLimit: 3,
-  cacheTtl: true,
-  hiddenCategories: []
-};
-var COVERAGE = t("shared.comparesAssembledPromptsBeforeSendingLaterHostProviderChanges");
-function errorText(error) {
-  return error instanceof Error ? error.message : String(error);
-}
-var cacheModeEndpoint = (user) => `lumi_books.cache_mode.${Array.from(new TextEncoder().encode(user), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-
 // src/settings.ts
 var FILE = "settings.json";
 var SETTINGS_VERSION = 1;
@@ -4617,7 +4659,7 @@ class Guard {
       if (alarming && settings.mode === "warn")
         this.toastBreak(messages, check, context, "warning", (depth) => t("guard.cacheHasBeenBrokenAtDepth", { p0: depth }), (tokens) => t("guard.tokensWillBeRecached", { p0: tokens }));
       else if (planned && check.comparison.kind === "break" && !routeChanged)
-        this.toastBreak(messages, check, context, "success", () => t("guard.lumiBooksCompactionSuccessful"), (tokens) => t("guard.gracefullyReCachingTokens", { p0: tokens }));
+        this.toastBreak(messages, check, context, "success", () => t("guard.plannedCacheRefresh"), (tokens) => t("guard.gracefullyReCachingTokens", { p0: tokens }));
       this.candidates.set(this.key(context.userId, context.generationId), { key: this.key(context.userId, context.chatId, context.scope), userId: context.userId, check, retained, refresh, epoch, connection: context.mainDispatch.descriptor?.connectionId, alarming, releasedThrough });
       this.notify(context.userId, context.chatId, context.frontendSessionId);
       return messages;
@@ -4788,7 +4830,7 @@ function ttlParameters(route, settings) {
   const ttl = ttlRoute(route);
   return settings.cacheTtl !== false && ttl.kind === "lumicache" ? ttl.parameters : undefined;
 }
-var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
+var record2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
 var KEEP_WARM = t("cache-ttl.keepCacheWarmInLumiCacheSettings");
 function ttlFinding(connection, model, settings) {
   const ttl = ttlRoute({ provider: connection.provider, model, endpointOrigin: connection.api_url });
@@ -4799,12 +4841,12 @@ function ttlFinding(connection, model, settings) {
     const what = t("cache-ttl.thisConnectionHasOnlyA5MinuteCacheTimeout");
     const warm = t("cache-ttl.orTurnOnWithAnIntervalUnder5Minutes", { p0: KEEP_WARM });
     if (connection.provider === "anthropic") {
-      const caching = connection.metadata?.prompt_caching, options = record(caching);
+      const caching = connection.metadata?.prompt_caching, options = record2(caching);
       if (caching !== true && !options || options?.ttl === "1h")
         return null;
       return finding("issue", t("cache-ttl.cacheLasts5Minutes"), what, t("cache-ttl.openThisConnectionSSettingsAndSetPromptCache", { p0: warm }));
     }
-    const options = record(connection.metadata?.nanogpt_caching);
+    const options = record2(connection.metadata?.nanogpt_caching);
     if (options?.enabled === true && options.ttl === "1h")
       return null;
     return finding("issue", t("cache-ttl.cacheLasts5Minutes2"), what, t("cache-ttl.openThisConnectionSSettingsAndSetTheCache", { p0: options?.enabled === true ? "" : t("cache-ttl.turnOnCaching"), p1: warm }));
@@ -5011,26 +5053,30 @@ var UNCONFIRMED = {
 };
 var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function memoryFinding(api, user, settleMs = 1500) {
-  const read = async (endpoint) => {
-    try {
-      return { state: "value", value: await api.rpcPool.read(endpoint) };
-    } catch (error) {
-      return { state: /not registered/i.test(String(error?.message ?? error)) ? "missing" : "unknown" };
+  try {
+    let result = await readLumiBooksMode(api, user);
+    if (!result) {
+      let running = false;
+      for (const publisher of LUMIBOOKS_IDS) {
+        try {
+          await api.rpcPool.read(`${publisher}.phoneline`);
+          running = true;
+        } catch (error) {
+          if (!isMissingEndpoint(error))
+            running = true;
+        }
+      }
+      if (!running)
+        return [structuredClone(MISSING)];
+      await wait(settleMs);
+      result = await readLumiBooksMode(api, user);
+      if (!result)
+        return [structuredClone(UNCONFIRMED)];
     }
-  };
-  const mode = cacheModeEndpoint(user);
-  let result = await read(mode);
-  if (result.state === "missing") {
-    if ((await read("lumi_books.phoneline")).state === "missing")
-      return [structuredClone(MISSING)];
-    await wait(settleMs);
-    result = await read(mode);
-    if (result.state === "missing")
-      return [structuredClone(UNCONFIRMED)];
-  }
-  if (result.state !== "value")
+    return result.mode?.cacheFriendly === true ? [] : [structuredClone(OFF)];
+  } catch {
     return [];
-  return result.value?.cacheFriendly === true ? [] : [structuredClone(OFF)];
+  }
 }
 
 // src/health/service.ts
@@ -5746,7 +5792,7 @@ class AgentBridge {
       throw new Error(t("agent-bridge.malformedCacheBridgeRequest"));
     const request = raw;
     if (request.op === "describe")
-      return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko" }, surfaces: [
+      return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko.2" }, surfaces: [
         {
           id: CACHE_SURFACE,
           label: t("agent-bridge.cacheDiagnostics"),
@@ -6108,22 +6154,7 @@ function settings(user) {
   return current;
 }
 spindle.rpcPool.sync("status", { version: 1 }, { requires: [] });
-async function readLumiBooks(endpoint) {
-  try {
-    return await spindle.rpcPool.read(endpoint);
-  } catch (error) {
-    if (/not registered/i.test(errorText(error)))
-      return null;
-    throw error;
-  }
-}
-async function plannedBreakEpoch(user, chatId) {
-  const mode = await readLumiBooks(cacheModeEndpoint(user));
-  if (mode?.cacheFriendly !== true)
-    return null;
-  const chat = await readLumiBooks(`lumi_books.cache_epoch.${chatId}`);
-  return `${mode.codexEnabled === false ? "no-codex" : "codex"}:${typeof chat?.epoch === "string" ? chat.epoch : ""}`;
-}
+var plannedBreakEpoch2 = (user, chatId) => plannedBreakEpoch(spindle, user, chatId);
 async function cacheTtlParameters(raw, config) {
   let route = raw.mainDispatch?.descriptor ?? undefined;
   if (!route) {
@@ -6138,7 +6169,7 @@ function text(value) {
     throw new Error(t("backend.invalidLumiCacheRequest"));
   return value;
 }
-new CatBridge(spindle, guard, settings, plannedBreakEpoch).register();
+new CatBridge(spindle, guard, settings, plannedBreakEpoch2).register();
 if (!spindle.host.capabilities["interceptor-context-v1"])
   throw new Error(t("backend.lumiCacheRequiresALumiverseBuildWithBoundInterceptorContext"));
 if (!spindle.host.capabilities["uuid-v1"])
@@ -6177,7 +6208,7 @@ spindle.registerInterceptor(async (messages, context) => {
   if (config.mode === "off")
     guard.unwatched(raw.userId, raw.chatId);
   else
-    result = await guard.inspect(messages, await contexts.resolve(raw, spindle), config, await plannedBreakEpoch(raw.userId, raw.chatId));
+    result = await guard.inspect(messages, await contexts.resolve(raw, spindle), config, await plannedBreakEpoch2(raw.userId, raw.chatId));
   return parameters ? { messages: result, parameters } : result;
 }, {
   priority: 2000000000,

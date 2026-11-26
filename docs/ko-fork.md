@@ -2,7 +2,7 @@
 
 ## 번역과 배포
 
-- 원본: AMousePad/LumiCache 0.1.7. 한국어판: mallang0723/LumiCache-ko 0.1.7+ko.
+- 원본: AMousePad/LumiCache 0.1.7. 한국어판: mallang0723/LumiCache-ko 0.1.7+ko.2.
 - LumiBooks 한국어판처럼 영어 원문과 한국어 표를 분리하고 빌드 시 언어를 고릅니다. `src/i18n/index.ts`, `src/i18n/labels.ts`, `src/locales/en.json`, `src/locales/ko.json`을 사용합니다.
 - 번역 표는 언어별 **701개 키**입니다. 프런트엔드, 접근성 레이블, 알림, 검토 창, 설정, 차이 보기, 상태 진단, 시뮬레이션, 백엔드 오류와 연동 안내를 포함합니다.
 - `bun run build`는 양쪽 번들에 `LUMICACHE_LOCALE="ko"`를 지정합니다. 원본 회귀 테스트를 유지하기 위해 정의 없이 소스를 실행할 때는 영어입니다. 번역 누락은 영어로 대체하지만, 한국어 표의 키 누락/빈 값은 테스트에서 실패합니다.
@@ -21,7 +21,7 @@
 
 | 필요한 기능 | 이 확장의 사용 위치 | 지정된 호스트의 근거와 영향 |
 | --- | --- | --- |
-| 백엔드 `spindle.uuid.v4()` 및 `uuid-v1` | `src/uuid.ts:4`, `src/backend.ts:76` | `src/spindle/worker-runtime.ts:1576`의 API 객체에 `uuid`가 없고, `src/spindle/worker-host.ts:1314` 및 `node_modules/lumiverse-spindle-types/dist/host.js:1`의 기능 목록에도 `uuid-v1`이 없습니다. 시작 시 필수 기능 검사에서 중단됩니다. |
+| 백엔드 `spindle.uuid.v4()` 및 `uuid-v1` | `src/uuid.ts:4`, `src/backend.ts:63` | `src/spindle/worker-runtime.ts:1576`의 API 객체에 `uuid`가 없고, `src/spindle/worker-host.ts:1314` 및 `node_modules/lumiverse-spindle-types/dist/host.js:1`의 기능 목록에도 `uuid-v1`이 없습니다. 시작 시 필수 기능 검사에서 중단됩니다. |
 | `spindle.presets.getActive(chatId, userId)` | `src/health/sources.ts:27`, `src/health/service.ts:147` | `src/spindle/worker-runtime.ts:2903`의 presets 구현에 `getActive`가 없습니다. 활성 프리셋 수집과 시뮬레이션 복사본의 프리셋 검증을 실행할 수 없습니다. |
 | `generate.dryRun({ includeRequestMessages: true })`의 `request_messages` | `src/health/service.ts:44`, `src/health/service.ts:162` | `src/spindle/worker-host.ts:4717`에서 해당 옵션을 전달하지 않고, `:4733`의 결과 객체는 표시용 `messages`만 돌려줍니다. `src/services/generate.service.ts:3147`도 표시용 메시지로 변환합니다. 시뮬레이션은 실제 요청 메시지가 없으면 명시적으로 중단됩니다. |
 
@@ -35,17 +35,30 @@
 - `ctx.connections.getActive()`는 오래된 배포 타입에 없지만 **실제 구현은 존재**합니다. 호스트 `frontend/src/lib/spindle/frontend-domain-api.ts:306`과 `frontend/src/lib/spindle/frontend-context.ts:187`에서 확인했습니다.
 - `generation_parameters` 처리(`src/spindle/worker-host.ts:1831`), 프런트엔드 세션 라우팅, 토큰 계산, 알림, 저장소, 서랍/입력창 액션, 기본 dry-run 및 채팅 분기/가져오기/프리셋 프로필 경로는 존재합니다. 이 권한이나 화면 요소 때문에 최소 버전을 올린 것으로 판단하지 않았습니다.
 
-## 검증과 오프라인 의존성
+## 0.1.7+ko.2 연동 수정 (SYHO-270)
 
-네트워크를 사용하지 않았습니다. 로컬 캐시에서 복원할 수 있는 패키지만 사용했습니다. `bun.lock`의 의존성 버전은 변경하지 않았습니다.
+- `src/integrations.ts`에서 LumiBooks 모드 조회와 계획된 캐시 깨짐 키 구성을 공통 처리합니다. 기본 전송 인터셉터와 CAT 전송 모두 이 함수를 사용합니다.
+- `lumi_books_ko.cache_mode.<hexUser>`를 먼저 조회합니다. 한국어판이 미등록이거나 꺼져 있으면 `lumi_books.cache_mode.<hexUser>`도 확인합니다. 둘 중 `cacheFriendly=true`인 쪽을 선택하며 둘 다 켜져 있으면 한국어판이 우선합니다. 선택한 게시자의 `cache_epoch.<chatId>`와 `codexEnabled`를 함께 사용합니다.
+- 상태 점검도 두 모드와 두 `phoneline` 엔드포인트를 확인합니다. 구형 확장이 사용자 설정을 늦게 게시할 때 재확인하며, RPC 오류만으로 미설치/꺼짐 경고를 만들지 않습니다.
+- `anon_memory_lv.cache_epoch.<chatId>`, `anon_world_lv.cache_epoch.<chatId>`의 `{ epoch: string }`을 LumiBooks와 독립적으로 결합합니다. 아직 미등록인 엔드포인트와 올바르지 않은 epoch 값은 무시합니다. 권한·실행 오류는 계획된 캐시 깨짐으로 오인하지 않도록 전송 경로에 그대로 전달합니다.
+- 결합 키는 게시자와 값을 구분한 고정 순서의 튜플입니다. 게시자 중 하나의 epoch가 바뀌면 계획된 캐시 깨짐으로 처리하고, 성공한 응답만 기준을 갱신합니다. 실패 후 재시도는 같은 갱신을 다시 적용합니다. 연결/모델 변경 검토는 유지합니다.
+- 켜진 LumiBooks 모드와 유효한 추가 epoch가 모두 없으면 `null`을 반환해 기존 주기적 갱신을 사용합니다. 원본 LumiBooks만 쓰는 경우 기존 키 형식을 유지하여 업데이트 자체가 저장된 기준의 변경으로 처리되지 않게 했습니다. 여러 게시자의 조합이나 활성 모드가 달라지면 키도 바뀝니다.
+- 성공 알림은 모든 게시자에 맞는 ‘계획된 캐시 갱신.’으로 바꾸고 영어·한국어 표와 연동 안내를 함께 갱신했습니다. 번역 키 수는 701개를 유지합니다.
+- LumiAgent는 한국어판이 없으므로 호출자 `lumiagent` 및 `lumiagent.phoneline_request`를 유지합니다. CAT는 기존 `another_one`을 유지합니다. 알려지지 않은 한국어판 호출자를 임의로 허용하지 않으며 거부 테스트도 유지합니다. 호스트 검증 스크립트의 자기 확장 식별자는 매니페스트에서 읽습니다.
 
-- 캐시에 `lumiverse-spindle-types@0.6.80`이 없어 `0.6.79`로 타입 검사를 실행했습니다. `@types/bun`은 캐시의 `1.3.14`, `bun-types`는 `1.4.4`, TypeScript는 `5.9.3`을 사용했습니다.
-- 캐시에 `diff@9.0.0` 패키지가 없어 원본 `dist/backend.js`에 이미 포함된 diff 구현을 로컬 검증용 `node_modules`로 분리했습니다. 사용 중인 `diffArrays`/`diffWordsWithSpace`의 최소 타입 선언을 함께 두었습니다. 이 임시 의존성은 배포 소스나 설치 압축 파일에 포함하지 않습니다. 새 dist에는 원본과 같은 diff 구현을 번들링했습니다.
-- 따라서 아래 결과는 **오프라인에서 복원한 환경의 검증 결과**입니다. 잠금 파일의 모든 정확한 패키지를 새로 설치한 환경에서의 재검증은 수행하지 못했습니다.
-- `bun run build`: 타입 검사와 한국어 백엔드/프런트엔드 번들 생성.
-- `bun test ./tests`: **230개 통과, 실패 0개**(28개 테스트 파일, 21,973개 단언). 기존 회귀 검사, 701개 번역 키의 완전성/빈 값/인수/대체 언어 검사, 실제 dist를 불러오는 한국어 화면/백엔드 오류 검사, 설치 압축 파일 구성 검사.
-- 실제 Lumiverse 호스트 통합 테스트와 모델 요청은 실행하지 않았습니다. 지정된 구형 빌드에는 위의 필수 API가 없으며 네트워크도 사용하지 않았습니다.
+### 역방향 LumiBooks 한국어판 감지
 
-## 별도 확장 ID와 연동
+LumiCache 한국어판은 게시자 식별자에 따라 `lumicache_ko.status`를 노출합니다.
 
-호스트가 RPC 엔드포인트를 확장 ID로 구분하므로 한국어판은 `lumicache_ko.status` 등으로 노출됩니다. 원본 ID인 `lumicache` 또는 `lumi_books`를 고정 사용하는 다른 확장의 연동은 한국어판 ID를 별도로 지원해야 합니다. 이 작업에서는 외부 확장을 수정하거나 원본 ID를 가로채지 않았습니다. 캐시 검사/전송 로직은 유지하고 설명에 이 제한을 명시했습니다.
+읽기 전용으로 확인한 `lumibooks-ko/src/backend/cache-friendly.ts:14`는 상태 엔드포인트를 `lumicache.status`로 고정하고 `:19`에서 읽습니다. **그 저장소에도 `lumicache_ko.status` 우선 조회 및 `lumicache.status` 대체 조회가 필요합니다.** 이 작업에서는 해당 저장소를 수정하지 않았습니다.
+
+한국어판의 모드/epoch 게시 확인 위치는 `lumibooks-ko/src/backend/storage.ts:19`, `lumibooks-ko/src/backend/hooks.ts:76`입니다. 게시자 이름을 바꾸거나 원본 엔드포인트를 가로채지 않았습니다. CAT·LumiAgent가 호출 대상 `lumicache`를 고정하는 경우에는 해당 확장에서도 `lumicache_ko` 대상 지원이 필요하며, 호출자 허용과는 별개입니다.
+
+## 검증 환경
+
+이번 수정은 이미 설치된 실제 의존성을 사용합니다. 모든 설치 패키지의 버전이 `bun.lock`과 일치함을 확인했습니다. `diff@9.0.0`, `lumiverse-spindle-types@0.6.80`, `@types/bun@1.4.4`을 사용하며 이전 작업의 임시 diff 추출본이나 대체 타입 패키지를 사용하지 않습니다.
+
+- `bun run build`: 타입 검사 및 한국어 `dist/backend.js`, `dist/frontend.js` 재생성.
+- `bun test`: **247개 통과, 실패 0개**(29개 파일, 22,099개 단언). 기존 회귀·번역·배포 번들 검사와 연동 테스트. 두 LumiBooks의 등록/활성 조합, 시작 중 모드 게시, 사용자 인코딩, 게시자별 epoch, 독립적인 메모리·세계 보관소, 미등록/잘못된 값/실제 오류, 실패 후 재시도, 고정 프롬프트 해제, 연결 변경 보호 및 CAT 경로를 확인합니다.
+- `bun run typecheck`: 실제 설치 타입으로 전체 소스·테스트·스크립트 검사.
+- 네트워크, Git 메타데이터, 금지 디렉터리를 사용하지 않았습니다. 외부 저장소는 수정하지 않았고 실제 호스트·모델 통합 테스트는 실행하지 않았습니다.

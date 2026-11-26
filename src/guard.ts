@@ -212,7 +212,7 @@ export class Guard {
       check.status = "allowed";
       if (alarming && settings.mode === "warn") void this.toastBreak(messages, check, context, "warning", depth => t("guard.cacheHasBeenBrokenAtDepth", { p0: depth }), tokens => t("guard.tokensWillBeRecached", { p0: tokens }));
       // LumiBooks already toasted when it finished, so this reports what that costs on the first send to see it.
-      else if (planned && check.comparison.kind === "break" && !routeChanged) void this.toastBreak(messages, check, context, "success", () => t("guard.lumiBooksCompactionSuccessful"), tokens => t("guard.gracefullyReCachingTokens", { p0: tokens }));
+      else if (planned && check.comparison.kind === "break" && !routeChanged) void this.toastBreak(messages, check, context, "success", () => t("guard.plannedCacheRefresh"), tokens => t("guard.gracefullyReCachingTokens", { p0: tokens }));
       this.candidates.set(this.key(context.userId, context.generationId), { key: this.key(context.userId, context.chatId, context.scope), userId: context.userId, check, retained, refresh, epoch, connection: context.mainDispatch.descriptor?.connectionId, alarming, releasedThrough });
       this.notify(context.userId, context.chatId, context.frontendSessionId);
       return messages;

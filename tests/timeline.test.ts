@@ -143,7 +143,7 @@ const pool = (values: Record<string, unknown>, error = "not registered") => ({ r
   throw new Error(`Shared RPC endpoint "${endpoint}" is ${error}`);
 } } }) as unknown as Pick<SpindleAPI, "rpcPool">;
 test("Health recommends LumiBooks unless Cache Friendly mode is confirmed on", async () => {
-  expect(cacheModeEndpoint("92tiaFOy")).toBe("lumi_books.cache_mode.3932746961464f79");
+  expect(cacheModeEndpoint("92tiaFOy")).toBe("lumi_books_ko.cache_mode.3932746961464f79");
   const mode = cacheModeEndpoint("user"), running = { "lumi_books.phoneline": new Error("Unauthorized Codex caller") };
   const id = async (values: Record<string, unknown>) => (await memoryFinding(pool(values), "user", 0))[0]?.id;
   expect(await id({})).toBe("lumibooks-missing");

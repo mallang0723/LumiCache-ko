@@ -1,10 +1,11 @@
+import { plannedBreakEpoch as readPlannedBreakEpoch } from "./integrations";
 import { t } from "./i18n";
 import type { SpindleAPI } from "lumiverse-spindle-types";
 import { BaselineStore } from "./baseline";
 import { sentUsage } from "./health/analyze";
 import { Guard } from "./guard";
 import { HostContexts, type HostContext } from "./host-context";
-import { cacheModeEndpoint, errorText, type Settings } from "./shared";
+import { errorText, type Settings } from "./shared";
 import { HealthService } from "./health/service";
 import { compositionSnapshot } from "./health/composition";
 
@@ -43,21 +44,7 @@ function settings(user: string): Promise<Settings> {
 }
 /** LumiBooks Cache Friendly mode checks for this endpoint. */
 spindle.rpcPool.sync("status", { version: 1 }, { requires: [] });
-async function readLumiBooks<T>(endpoint: string): Promise<T | null> {
-  try {
-    return await spindle.rpcPool.read<T | null>(endpoint);
-  } catch (error) {
-    if (/not registered/i.test(errorText(error))) return null;
-    throw error;
-  }
-}
-/** Null while Cache Friendly mode is off, so the timed refresh works again and the switch itself reads as planned. */
-async function plannedBreakEpoch(user: string, chatId: string): Promise<string | null> {
-  const mode = await readLumiBooks<{ cacheFriendly?: unknown; codexEnabled?: unknown }>(cacheModeEndpoint(user));
-  if (mode?.cacheFriendly !== true) return null;
-  const chat = await readLumiBooks<{ epoch?: unknown }>(`lumi_books.cache_epoch.${chatId}`);
-  return `${mode.codexEnabled === false ? "no-codex" : "codex"}:${typeof chat?.epoch === "string" ? chat.epoch : ""}`;
-}
+const plannedBreakEpoch = (user: string, chatId: string) => readPlannedBreakEpoch(spindle, user, chatId);
 /** Providers that take a cache lifetime per request get it added here. */
 async function cacheTtlParameters(raw: HostContext, config: Settings): Promise<Record<string, unknown> | undefined> {
   let route: Route | undefined = raw.mainDispatch?.descriptor ?? undefined;

@@ -256,7 +256,7 @@ test("the timed refresh needs force consistency, so it cannot hide a real break"
   expect(guard.view("user", "chat").check!.policy).toBeUndefined();
   expect(toasts).toHaveLength(1);
 });
-test("a planned LumiBooks break does not warn or pause, and toasts once on the send that sees it", async () => {
+test("a planned extension break does not warn or pause, and toasts once on the send that sees it", async () => {
   for (const mode of ["warn", "pause"] as const) {
     const toasts: string[][] = [];
     const guard = new Guard(() => {}, async tail => ({ total_tokens: tail.length * 1000, approximate: false }), undefined, (_user, tone, title, message) => { toasts.push([tone, title, message]); });
@@ -264,7 +264,7 @@ test("a planned LumiBooks break does not warn or pause, and toasts once on the s
     const input = messages("Changed"), ctx = context();
     expect(await guard.inspect(input, ctx, { mode }, "epoch-2")).toBe(input); await settled();
     expect(guard.view("user", "chat").check!.policy).toMatchObject({ action: "refresh", accepted: true });
-    expect(toasts).toEqual([["success", "LumiBooks Compaction Successful.", `Gracefully re-caching ${(input.length * 1000).toLocaleString("en-US")} tokens 💖.`]]);
+    expect(toasts).toEqual([["success", "Planned cache refresh.", `Gracefully re-caching ${(input.length * 1000).toLocaleString("en-US")} tokens 💖.`]]);
     guard.finish(ctx.userId, ctx.generationId, true);
     await guard.inspect(input, context(), { mode }, "epoch-2"); await settled();
     expect(toasts).toHaveLength(1);

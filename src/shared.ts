@@ -88,4 +88,5 @@ export interface Reply { type: "reply"; id: string; value?: unknown; error?: str
 export const COVERAGE = t("shared.comparesAssembledPromptsBeforeSendingLaterHostProviderChanges");
 export function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 /** Endpoint names only allow lowercase, and user IDs can have capitals. LumiBooks encodes the same way. */
-export const cacheModeEndpoint = (user: string): string => `lumi_books.cache_mode.${Array.from(new TextEncoder().encode(user), byte => byte.toString(16).padStart(2, "0")).join("")}`;
+export const LUMIBOOKS_IDS = ["lumi_books_ko", "lumi_books"] as const;
+export const cacheModeEndpoint = (user: string, publisher: typeof LUMIBOOKS_IDS[number] = LUMIBOOKS_IDS[0]): string => `${publisher}.cache_mode.${Array.from(new TextEncoder().encode(user), byte => byte.toString(16).padStart(2, "0")).join("")}`;

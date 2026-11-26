@@ -1,3 +1,4 @@
+import manifest from "../spindle.json";
 /** CAT-style isolated Lumiverse + real Spindle worker + local mock provider. */
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -55,8 +56,8 @@ try {
   const manager = await fromHost("spindle/manager.service.ts"), files = new Map<string, Uint8Array>();
   for (const file of ["spindle.json", "dist/backend.js", "dist/frontend.js"]) files.set(file, new Uint8Array(await Bun.file(join(repo, file)).arrayBuffer()));
   const extension = await manager.installFromFiles(files, {});
-  for (const permission of extension.permissions) manager.grantPermission("lumicache", permission);
-  manager.enable("lumicache"); await fromHost("main.ts");
+  for (const permission of extension.permissions) manager.grantPermission(manifest.identifier, permission);
+  manager.enable(manifest.identifier); await fromHost("main.ts");
   await api("/api/auth/sign-in/username", "POST", { username: "lumicache_test", password });
   const BunWebSocket = WebSocket as unknown as new (url: string, options: { headers: Record<string, string> }) => WebSocket;
   async function connect() {

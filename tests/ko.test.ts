@@ -29,6 +29,7 @@ describe("Korean catalog", () => {
     expect(createTranslator("unknown")("frontend.health")).toBe("Health");
     expect(ko("health.macro-analysis.onlyChangesIfYouChangeThisChatOrYour", { p0: "char" })).toContain("{{char}}");
     expect(ko("guard.cacheHasBeenBrokenAtDepth", { p0: 3 })).toBe("깊이 3에서 캐시 깨짐!");
+    expect(ko("guard.plannedCacheRefresh")).toBe("계획된 캐시 갱신.");
     expect(() => ko("guard.cacheHasBeenBrokenAtDepth")).toThrow("Missing parameter");
   });
 });

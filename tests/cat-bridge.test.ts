@@ -1,27 +1,33 @@
+import { plannedBreakEpoch, PLANNED_BREAK_IDS } from "../src/integrations";
+import { cacheModeEndpoint } from "../src/shared";
 import { describe, expect, test } from "bun:test";
 import type { LlmMessageDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { CAT_EXTENSION, CatBridge } from "../src/cat-bridge";
 import { Guard } from "../src/guard";
 import { messages } from "./fixtures";
 
-function fixture(mode: "pause" | "warn" | "off" = "pause") {
+function fixture(mode: "pause" | "warn" | "off" = "pause", integrated = false) {
   const epoch: { value: string | null } = { value: null };
   const synced = new Map<string, any>();
   let handler!: (ctx: { requesterExtensionId: string; endpoint: string }) => Promise<unknown>;
   const api = {
     connections: { get: async (id: string) => ({ id, provider: "custom", api_url: "https://example.invalid/v1", updated_at: 1 }) },
     rpcPool: {
-      handle: (_name: string, fn: typeof handler) => { handler = fn; return "lumicache.cat"; },
-      read: async () => synced.get("request"),
+      handle: (_name: string, fn: typeof handler) => { handler = fn; return "lumicache_ko.cat"; },
+      read: async (endpoint: string) => {
+        if (endpoint === `${CAT_EXTENSION}.cache_request`) return synced.get("request");
+        if (synced.has(endpoint)) return synced.get(endpoint);
+        throw new Error("not registered");
+      },
       sync: (name: string, value: unknown) => { synced.set(name, value); return name; },
       unregister: (name: string) => { synced.delete(name); },
     },
   } as unknown as Pick<SpindleAPI, "rpcPool" | "connections">;
   const guard = new Guard(() => {});
-  const bridge = new CatBridge(api, guard, async () => ({ mode }), async () => epoch.value).register(1);
+  const bridge = new CatBridge(api, guard, async () => ({ mode }), (user, chat) => integrated ? plannedBreakEpoch(api, user, chat) : Promise.resolve(epoch.value)).register(1);
   const send = async (request: unknown, requester = CAT_EXTENSION) => {
     synced.set("request", request);
-    await handler({ requesterExtensionId: requester, endpoint: "lumicache.cat" });
+    await handler({ requesterExtensionId: requester, endpoint: "lumicache_ko.cat" });
     bridge.drain();
   };
   const result = async (id: string) => {
@@ -41,6 +47,7 @@ describe("CAT bridge", () => {
   test("rejects other extensions", async () => {
     const f = fixture();
     await expect(f.send({ op: "cancel", id: "x" }, "other")).rejects.toThrow("Unauthorized");
+    await expect(f.send({ op: "cancel", id: "x" }, "another_one_ko")).rejects.toThrow("Unauthorized");
   });
   test("an unchanged swipe prompt passes and a changed one waits for review", async () => {
     const f = fixture();
@@ -102,3 +109,17 @@ describe("CAT bridge", () => {
     expect(f.guard.chatIds("user")).toEqual([]);
   });
 });
+
+for (const publisher of ["lumi_books_ko", ...PLANNED_BREAK_IDS]) {
+  test(`CAT accepts a planned epoch from ${publisher}`, async () => {
+    const f = fixture("pause", true);
+    if (publisher === "lumi_books_ko") f.synced.set(cacheModeEndpoint("user"), { cacheFriendly: true });
+    f.synced.set(`${publisher}.cache_epoch.chat`, { epoch: "before" });
+    await f.check("one", "a", messages()); await f.result("one"); await f.finish("one");
+    f.synced.set(`${publisher}.cache_epoch.chat`, { epoch: "after" });
+    await f.check("two", "a", messages("Planned change"));
+    expect((await f.result("two")).status).toBe("done");
+    expect(f.guard.view("user", "chat").check?.policy?.action).toBe("refresh");
+    await f.finish("two");
+  });
+}

@@ -1,3 +1,4 @@
+import manifest from "../spindle.json";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import type { Bridge } from "../src/ui/bridge";
@@ -79,12 +80,12 @@ spindle.onFrontendMessage((request: any, user: string, session: string) => {
     if (response.error) throw new Error(response.error); return response.value;
   }
   try {
-    const discovery = await probe("discover"); assert(discovery.providers.some((p: any) => p.id === "lumicache")); assert.deepEqual(discovery.failures, []);
+    const discovery = await probe("discover"); assert(discovery.providers.some((p: any) => p.id === manifest.identifier)); assert.deepEqual(discovery.failures, []);
     pass("real LumiAgent discovery and cache tool code reach LumiCache through the host permission-scoped bridge");
     await assert.rejects(probe("raw", { action: "report", chatId }, foreignId), /Only LumiAgent/);
     manager.revokePermission("lumiagent", "presets");
-    const denied = await probe("discover"); assert(denied.failures.some((f: any) => f.providerId === "lumicache" && f.missingPerms.includes("presets")));
-    manager.grantPermission("lumiagent", "presets"); assert((await probe("discover")).providers.some((p: any) => p.id === "lumicache"));
+    const denied = await probe("discover"); assert(denied.failures.some((f: any) => f.providerId === manifest.identifier && f.missingPerms.includes("presets")));
+    manager.grantPermission("lumiagent", "presets"); assert((await probe("discover")).providers.some((p: any) => p.id === manifest.identifier));
     pass("foreign callers are rejected and bridge permission failures identify LumiCache without requiring unrelated agent permissions");
     const liveBefore = await rpc("load", { chatId }), count = options.providerCount();
     const evidence = await probe("inspect", { action: "live" }); assert.equal(evidence.canDecide, false); assert(evidence.check.after.reference);
