@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { LlmMessageDTO, SpindleAPI } from "lumiverse-spindle-types";
 import type { Guard } from "./guard";
 import { connectionDispatch } from "./host-context";
@@ -23,9 +24,9 @@ export class CatBridge {
     private epoch: (user: string, chatId: string) => Promise<string | null>) {}
   register(drainMs = 50) {
     this.api.rpcPool.handle("cat", async ctx => {
-      if (ctx.requesterExtensionId !== CAT_EXTENSION) throw new Error("Unauthorized LumiCache caller.");
+      if (ctx.requesterExtensionId !== CAT_EXTENSION) throw new Error(t("cat-bridge.unauthorizedLumiCacheCaller"));
       const request = await this.api.rpcPool.read<CatRequest | null>(REQUEST);
-      if (!request || typeof request !== "object") throw new Error("Invalid CAT cache request.");
+      if (!request || typeof request !== "object") throw new Error(t("cat-bridge.invalidCATCacheRequest"));
       this.queue.push(request);
       return { accepted: true };
     }, POLICY);

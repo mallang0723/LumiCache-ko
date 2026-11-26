@@ -1,8 +1,9 @@
+import { t } from "../i18n";
 import { scanMacros, type MacroOptions, type VolatileMacro } from "./macros";
 import { effectFindings } from "./macro-findings";
 import type { CompositionSnapshot, Finding } from "./types";
 const KINDS = ["style", "utility", "retrofit"] as const;
-const LABELS = { style: "Narrative styles", utility: "Loom utilities", retrofit: "Retrofits" };
+const LABELS = { style: t("health.composition.narrativeStyles"), utility: t("health.composition.loomUtilities"), retrofit: t("health.composition.retrofits") };
 const MACROS = { style: "loomstyle", utility: "loomutils", retrofit: "loomretrofits" };
 /** Accept only the read-only settings fields needed by the audit. */
 export function compositionSnapshot(raw: unknown): CompositionSnapshot {
@@ -20,19 +21,19 @@ export function compositionSnapshot(raw: unknown): CompositionSnapshot {
   for (const item of Array.isArray(input.selections) ? input.selections : []) {
     if (!item || !KINDS.includes(item.kind) || typeof item.content !== "string") continue;
     if ((chars += item.content.length) > 2_000_000 || out.selections!.length >= 200) { out.incomplete = true; continue; }
-    out.selections!.push({ id: String(item.id ?? "").slice(0, 200), name: String(item.name ?? "Loom item").slice(0, 300), kind: item.kind, content: item.content });
+    out.selections!.push({ id: String(item.id ?? "").slice(0, 200), name: String(item.name ?? t("health.composition.loomItem")).slice(0, 300), kind: item.kind, content: item.content });
   }
   return out;
 }
 export function compositionFindings(snapshot: CompositionSnapshot | undefined, calls: { name: string; level: "risk" | "issue" }[], options: MacroOptions, historyActive = true): Finding[] {
-  const result: Finding[] = [], base = { category: "Compose" as const, source: "Compose" };
-  if (!snapshot?.available) return [{ ...base, id: "compose-unavailable", level: "risk", title: "Compose settings unavailable", detail: "This check could not read the Compose configuration.", suggestion: "Refresh health in a connected Lumiverse browser." }];
-  const add = (id: string, item: string, detail: string, evidence: string[]) => result.push({ ...base, group: "Context filters", item, id, level: "issue", title: "Changes older messages", detail, evidence, suggestion: "Disable the moving depth filter to keep earlier prompt text stable." });
+  const result: Finding[] = [], base = { category: "Compose" as const, source: t("health.composition.compose") };
+  if (!snapshot?.available) return [{ ...base, id: "compose-unavailable", level: "risk", title: t("health.composition.composeSettingsUnavailable"), detail: t("health.composition.thisCheckCouldNotReadTheComposeConfiguration"), suggestion: t("health.composition.refreshHealthInAConnectedLumiverseBrowser") }];
+  const add = (id: string, item: string, detail: string, evidence: string[]) => result.push({ ...base, group: t("health.composition.contextFilters"), item, id, level: "issue", title: t("health.composition.changesOlderMessages"), detail, evidence, suggestion: t("health.composition.disableTheMovingDepthFilterToKeepEarlierPrompt") });
   for (const key of ["htmlTags", "detailsBlocks", "loomItems"] as const) {
     const filter = snapshot.filters?.[key]; if (!historyActive || !filter?.enabled) continue;
-    const name = key === "htmlTags" ? "HTML tags" : key === "detailsBlocks" ? "Details blocks" : "Loom tags";
-    if (filter.keepDepth > 0) add(`compose-${key}`, name, "Messages are treated differently as they leave the recent-message window.", [`Keep in last ${filter.keepDepth} messages`, filter.keepOnly ? "Keep only matching content" : "Strip matching content"]);
-    if (key === "htmlTags" && filter.stripFonts && (filter.fontKeepDepth ?? 3) > 0) add("compose-fonts", "Font tags", "Font tags are removed when a message leaves the recent-message window.", [`Keep in last ${filter.fontKeepDepth ?? 3} messages`]);
+    const name = key === "htmlTags" ? t("health.composition.hTMLTags") : key === "detailsBlocks" ? t("health.composition.detailsBlocks") : t("health.composition.loomTags");
+    if (filter.keepDepth > 0) add(`compose-${key}`, name, t("health.composition.messagesAreTreatedDifferentlyAsTheyLeaveTheRecent"), [t("health.composition.keepInLastMessages", { p0: filter.keepDepth }), filter.keepOnly ? t("health.composition.keepOnlyMatchingContent") : t("health.composition.stripMatchingContent")]);
+    if (key === "htmlTags" && filter.stripFonts && (filter.fontKeepDepth ?? 3) > 0) add("compose-fonts", t("health.composition.fontTags"), t("health.composition.fontTagsAreRemovedWhenAMessageLeavesThe"), [t("health.composition.keepInLastMessages", { p0: filter.fontKeepDepth ?? 3 })]);
   }
   const active = new Map<string, "issue" | "risk">();
   for (const call of calls) if (active.get(call.name) !== "issue") active.set(call.name, call.level);
@@ -42,15 +43,15 @@ export function compositionFindings(snapshot: CompositionSnapshot | undefined, c
     const level = active.get(MACROS[item.kind]), id = `${item.kind}:${item.id}`;
     if (!level || visited.has(id)) continue; visited.add(id);
     const scan = scanMacros(item.content, options);
-    const effects: VolatileMacro[] = level === "risk" ? scan.effects.map(effect => effect.kind === "variable" ? effect : { ...effect, level: "risk", reason: "The containing Loom selection is conditional." }) : scan.effects;
-    result.push(...effectFindings(effects, `Compose: ${LABELS[item.kind]} / ${item.name}`, `compose-${id}`).map(finding => ({ ...finding, category: "Compose" as const, group: LABELS[item.kind], item: item.name, itemId: item.id })));
+    const effects: VolatileMacro[] = level === "risk" ? scan.effects.map(effect => effect.kind === "variable" ? effect : { ...effect, level: "risk", reason: t("health.composition.theContainingLoomSelectionIsConditional") }) : scan.effects;
+    result.push(...effectFindings(effects, t("health.composition.compose2", { p0: LABELS[item.kind], p1: item.name }), `compose-${id}`).map(finding => ({ ...finding, category: "Compose" as const, group: LABELS[item.kind], item: item.name, itemId: item.id })));
     for (const call of scan.calls) if (active.get(call.name) !== "issue") active.set(call.name, level === "risk" ? "risk" : call.level);
   }
   if (snapshot.sovereign?.enabled) for (const name of ["loomsovhand", "loomcontinueprompt"]) {
     const level = active.get(name); if (!level) continue;
-    result.push({ ...base, group: "Sovereign Hand", item: name === "loomsovhand" ? "Co-pilot prompt" : "Continuation prompt", id: `compose-${name}`, level,
-      title: "Changes with the current turn", evidence: [`{{${name}}}`], detail: "This enabled Compose prompt changes with the latest speaker or user directive.", suggestion: "Keep the changing directive after the stable prefix." });
+    result.push({ ...base, group: t("health.composition.sovereignHand"), item: name === "loomsovhand" ? t("health.composition.coPilotPrompt") : t("health.composition.continuationPrompt"), id: `compose-${name}`, level,
+      title: t("health.composition.changesWithTheCurrentTurn"), evidence: [`{{${name}}}`], detail: t("health.composition.thisEnabledComposePromptChangesWithTheLatestSpeaker"), suggestion: t("health.composition.keepTheChangingDirectiveAfterTheStablePrefix") });
   }
-  if (snapshot.incomplete) result.push({ ...base, id: "compose-limit", level: "risk", title: "Some Loom content was not inspected", detail: "Selected Loom content exceeds the 200-item or 2-million-character inspection budget.", suggestion: "Use simulation and the Cache Diff for the remaining content." });
+  if (snapshot.incomplete) result.push({ ...base, id: "compose-limit", level: "risk", title: t("health.composition.someLoomContentWasNotInspected"), detail: t("health.composition.selectedLoomContentExceedsThe200ItemOr2"), suggestion: t("health.composition.useSimulationAndTheCacheDiffForTheRemaining") });
   return result;
 }

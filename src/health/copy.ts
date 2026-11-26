@@ -1,11 +1,12 @@
+import { t } from "../i18n";
 import { PAST_TURNS } from "./scenarios";
 import type { SimulationTicket } from "./types";
 
 interface ExportMessage { id: string; is_user: boolean; name: string; content: string; send_date?: number; swipes?: string[]; swipe_id?: number; swipe_dates?: number[]; extra?: Record<string, unknown> }
 export interface ChatExport { chat: { id: string; character_id: string | null; metadata: Record<string, unknown> }; messages: ExportMessage[] }
 export function simulationCopy(source: ChatExport, ticket: SimulationTicket) {
-  if (source.chat.id !== ticket.sourceChatId || source.messages.at(-1)?.id !== ticket.lastMessageId) throw new Error("The source chat changed during simulation setup. Retry with the latest history.");
-  if (!source.chat.character_id) throw new Error("Simulation currently requires a character chat. Cache health checks also work for temporary chats.");
+  if (source.chat.id !== ticket.sourceChatId || source.messages.at(-1)?.id !== ticket.lastMessageId) throw new Error(t("health.copy.theSourceChatChangedDuringSimulationSetupRetryWith"));
+  if (!source.chat.character_id) throw new Error(t("health.copy.simulationCurrentlyRequiresACharacterChatCacheHealthChecks"));
   const metadata = structuredClone(source.chat.metadata);
   const anchorIndex = source.messages.findIndex(message => message.id === metadata.context_history_anchor_message_id);
   for (const key of ["_swipe_variable_state", "branched_from", "branch_at_message", "another_one_applied_variables", "another_one_fork", "context_history_anchor_message_id"]) delete metadata[key];

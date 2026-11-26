@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { LlmMessageDTO, SavedBreakdownDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { reportedUsage } from "./health/analyze";
 import { errorText, type KeepWarmState, type Settings } from "./shared";
@@ -68,7 +69,7 @@ export class AutoRefresh {
     try {
       const preview = await this.host.generate.dryRun({ chatId: job.chat, connectionId: prompt.connectionId }, user);
       if (request.signal.aborted) { if (live()) this.wait(user, job); return; }
-      if (preview.model !== prompt.model) return this.stop(user, job, "The chat's model changed, so its cached prompt no longer applies.");
+      if (preview.model !== prompt.model) return this.stop(user, job, t("auto-refresh.theChatSModelChangedSoItsCachedPrompt"));
       const { max_context_length: _context, model: _model, ...parameters } = preview.parameters;
       // Anthropic requires room for the whole thinking budget, and changing the budget would miss the cache.
       const budget = (parameters.thinking as { budget_tokens?: unknown } | undefined)?.budget_tokens;
@@ -79,9 +80,9 @@ export class AutoRefresh {
       job.done++;
       const usage = reportedUsage({ usage: (result as { usage?: unknown } | null)?.usage, model: prompt.model } as SavedBreakdownDTO, "");
       // A miss wrote the prompt again at full price. Repeating it would only pay that again.
-      if (usage?.read === 0) return this.stop(user, job, "The last refresh missed the cache, so further refreshes would not help. Try a shorter interval, or this chat may use tools that a refresh can't repeat.");
-      const read = usage?.read === undefined ? "" : ` Read ${usage.read.toLocaleString("en-US")} cached tokens.`;
-      this.host.toast(user, "success", `Cache kept warm (${job.done} of ${job.limit})`, `Kept this chat's prompt cached.${read}`);
+      if (usage?.read === 0) return this.stop(user, job, t("auto-refresh.theLastRefreshMissedTheCacheSoFurtherRefreshes"));
+      const read = usage?.read === undefined ? "" : t("auto-refresh.readCachedTokens", { p0: usage.read.toLocaleString("en-US") });
+      this.host.toast(user, "success", t("auto-refresh.cacheKeptWarmOf", { p0: job.done, p1: job.limit }), t("auto-refresh.keptThisChatSPromptCached", { p0: read }));
       if (job.done < job.limit) this.wait(user, job); else { this.jobs.delete(user); this.host.changed(user, null); }
     } catch (error) {
       if (request.signal.aborted) { if (live()) this.wait(user, job); return; }
@@ -90,6 +91,6 @@ export class AutoRefresh {
   }
   private stop(user: string, job: Job, reason: string) {
     if (this.jobs.get(user) === job) { this.jobs.delete(user); this.host.changed(user, null); }
-    this.host.toast(user, "warning", "Keep Cache Warm stopped", reason);
+    this.host.toast(user, "warning", t("auto-refresh.keepCacheWarmStopped"), reason);
   }
 }

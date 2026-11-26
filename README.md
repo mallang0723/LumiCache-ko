@@ -1,3 +1,19 @@
+# LumiCache (한국어)
+
+Lumiverse에서 전송할 프롬프트 앞부분(프리픽스)의 변화를 비교하고, **캐시 깨짐**의 원인과 개선 방법을 알려 주는 확장입니다. 캐시 상태 점검, 전송 전 검토, 프롬프트 차이 보기, 캐시 시뮬레이션과 캐시 유지 기능을 제공합니다.
+
+이 저장소는 **AMousePad**가 만든 [원본 LumiCache](https://github.com/AMousePad/LumiCache)의 한국어 번역판입니다. 한국어판: **mallang0723**. 원본과 동일한 **AGPL-3.0-only** 라이선스로 배포하며 [LICENSE](LICENSE)를 그대로 유지합니다.
+
+- 설치: Lumiverse의 확장 설치 화면에 `https://github.com/mallang0723/LumiCache-ko`를 입력하세요.
+- 버전: `0.1.7+ko`. 확장 식별자는 `lumicache_ko`로, 원본과 별도로 설치할 수 있습니다.
+- 최소 Lumiverse 버전은 원본의 `1.3.0`을 유지합니다. 1.2.5 개발 빌드에 대한 [호환성 확인 결과](docs/ko-fork.md)를 먼저 확인하세요.
+- 원본 확장 ID를 고정 사용하는 LumiBooks·CAT·LumiAgent 연동은 한국어판 ID에 대한 별도 지원이 필요할 수 있습니다.
+- 한국어 문자열은 `src/locales/ko.json`, 영어 원문은 `src/locales/en.json`에 있습니다. 배포 번들은 한국어로 빌드하며 사용자 작성 프롬프트와 내부 프로토콜 값은 보존합니다.
+
+아래는 원본 README입니다.
+
+---
+
 # LumiCache
 
 *For many including myself, caching during RP has been some far away dream. An oasis in the desert. A glimmer of hope. And yet, despite your best efforts, you helplessly watch as the money you've earned with your ever dwindling lifespan withers away into nothing but dust, leaving you in a dark and destitute wasteland for the rest of your puny life. And at the end you may wonder, "for what reason did I suffer?"*

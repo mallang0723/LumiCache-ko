@@ -1,7 +1,8 @@
+import { t } from "../i18n";
 // A read-only parser for the Lumiverse macro syntax. No host handlers are run.
 export type Node = { type: "text"; value: string } | Call;
 export interface Call { type: "call"; name: string; args: Node[][]; body?: Node[]; bodyLiteral?: string; flags: string; start: number; end: number; literal: string }
-export class ScanLimit extends Error { constructor() { super("Macro analysis exceeded its work or nesting limit."); } }
+export class ScanLimit extends Error { constructor() { super(t("health.macro-syntax.macroAnalysisExceededItsWorkOrNestingLimit")); } }
 const MAX_NODES = 100_000, MAX_DEPTH = 512;
 export function parseMacros(source: string): Node[] {
   let at = 0, count = 0;

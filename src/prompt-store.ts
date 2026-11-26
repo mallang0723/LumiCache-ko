@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createHash } from "node:crypto";
 import { diffArrays } from "diff";
 import { DiffPlan, type DiffPage } from "./diff-engine";
@@ -12,7 +13,7 @@ interface StoredPlan { user: string; session: string; plan: DiffPlan; touched: n
 const LIMIT = 256_000_000, TTL = 30 * 60_000;
 const integer = (value: number | undefined, fallback = 0) => {
   if (value === undefined) return fallback;
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error("Invalid prompt page."); return value;
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(t("prompt-store.invalidPromptPage")); return value;
 };
 /** Pairs messages by content. Replaced messages pair by position inside each changed run. */
 export function alignMessages(a: Snapshot["messages"], b: Snapshot["messages"]): { pairs: [number | undefined, number | undefined][]; aligned: boolean } {
@@ -87,7 +88,7 @@ export class PromptStore {
   }
   private get(id: string, user: string, session: string): Snapshot {
     this.prune(); const value = this.snapshots.get(id);
-    if (!value || value.user !== user || value.session !== session) throw new Error("This prompt view expired or belongs to another browser. Refresh the live check or rerun the simulation.");
+    if (!value || value.user !== user || value.session !== session) throw new Error(t("prompt-store.thisPromptViewExpiredOrBelongsToAnotherBrowser"));
     value.touched = Date.now(); this.snapshots.delete(id); this.snapshots.set(id, value); return value.snapshot;
   }
   list(user: string, session: string, input: { before?: string; after: string; cursor?: number; includeUnchanged?: boolean }): MessagePage {
@@ -108,10 +109,10 @@ export class PromptStore {
           ...(depth !== undefined ? { depth } : {}), ...(nextDepth !== undefined ? { nextDepth } : {}) });
       };
       for (const [oldIndex, newIndex] of alignment.pairs) add(oldIndex, newIndex);
-      list = { items, unchanged, ...(!alignment.aligned ? { note: "Message alignment reached its work limit; messages are compared by position." } : {}) }; this.lists.set(key, list);
+      list = { items, unchanged, ...(!alignment.aligned ? { note: t("prompt-store.messageAlignmentReachedItsWorkLimitMessagesAreCompared") } : {}) }; this.lists.set(key, list);
     }
     const cursor = integer(input.cursor), total = list.items.length;
-    if (cursor > Math.max(total - 1, 0)) throw new Error("This message page is outside the available range.");
+    if (cursor > Math.max(total - 1, 0)) throw new Error(t("prompt-store.thisMessagePageIsOutsideTheAvailableRange"));
     return { items: list.items.slice(cursor, cursor + 20), total, unchanged: list.unchanged, cursor, note: list.note,
       ...(cursor + 20 < total ? { next: cursor + 20 } : {}), ...(cursor ? { previous: Math.max(0, cursor - 20) } : {}) };
   }
@@ -119,7 +120,7 @@ export class PromptStore {
     const before = input.before ? this.get(input.before, user, session) : undefined, after = this.get(input.after, user, session);
     const read = (snapshot: Snapshot | undefined, index: number | undefined) => {
       if (index === undefined) return "";
-      const message = snapshot?.messages[integer(index)]; if (!message) throw new Error("This prompt message is unavailable.");
+      const message = snapshot?.messages[integer(index)]; if (!message) throw new Error(t("prompt-store.thisPromptMessageIsUnavailable"));
       return input.part === "header" ? message.header : message.body;
     };
     const oldText = read(before, input.oldIndex), newText = read(after, input.newIndex);
@@ -129,7 +130,7 @@ export class PromptStore {
   }
   page(user: string, session: string, input: { id: string; cursor?: number; fold?: number; limit?: number }): DiffPage {
     this.prune(); const stored = this.plans.get(input.id);
-    if (!stored || stored.user !== user || stored.session !== session) throw new Error("This diff view expired. Close and reopen the message to load it again.");
+    if (!stored || stored.user !== user || stored.session !== session) throw new Error(t("prompt-store.thisDiffViewExpiredCloseAndReopenTheMessage"));
     stored.touched = Date.now(); this.plans.delete(input.id); this.plans.set(input.id, stored);
     return stored.plan.page(integer(input.cursor), input.fold === undefined ? undefined : integer(input.fold), input.limit);
   }

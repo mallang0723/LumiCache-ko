@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { diffArrays, diffWordsWithSpace } from "diff";
 
 export const PAGE_ROWS = 100;
@@ -24,7 +25,7 @@ export class TextIndex {
         if (end < text.length && (text.charCodeAt(end - 1) === 13 && text.charCodeAt(end) === 10 || text.charCodeAt(end - 1) >= 0xd800 && text.charCodeAt(end - 1) <= 0xdbff && text.charCodeAt(end) >= 0xdc00 && text.charCodeAt(end) <= 0xdfff)) end--;
         if (end === newline + 1) { line++; lineStart = end; newline = text.indexOf("\n", end); }
         position = end;
-        if (++row > 2_000_000) throw new Error("This message exceeds two million display fragments. Split it into smaller prompt messages to inspect its diff.");
+        if (++row > 2_000_000) throw new Error(t("diff-engine.thisMessageExceedsTwoMillionDisplayFragmentsSplitIt"));
         visit?.(row, position, line, position - lineStart + 1);
       }
       return row + 1;
@@ -102,7 +103,7 @@ export class DiffPlan {
     } else {
       if (oldMiddle.length) runs.push({ kind: "remove", start: prefix, end: oldText.length - suffix, other: prefix });
       if (newMiddle.length) runs.push({ kind: "add", start: prefix, end: newText.length - suffix, other: prefix });
-      this.note = "This large changed region is shown as a replacement because detailed alignment reached its work limit. All text remains available in bounded pages; unchanged text inside this region may appear on both sides.";
+      this.note = t("diff-engine.thisLargeChangedRegionIsShownAsAReplacement");
     }
     if (suffix) runs.push({ kind: "equal", start: oldText.length - suffix, end: oldText.length, other: newText.length - suffix });
     for (let i = 0; i + 1 < runs.length; i++) if (runs[i].kind === "remove" && runs[i + 1].kind === "add") { runs[i].partner = runs[i + 1]; runs[i + 1].partner = runs[i]; }
@@ -170,12 +171,12 @@ export class DiffPlan {
       ...(run.kind !== "remove" ? { newLine: next.line, newColumn: next.column } : {}) };
   }
   page(cursor = 0, fold?: number, limit = PAGE_ROWS): DiffPage {
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > PAGE_ROWS) throw new Error("Invalid diff page size.");
-    if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error("Invalid diff page.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > PAGE_ROWS) throw new Error(t("diff-engine.invalidDiffPageSize"));
+    if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error(t("diff-engine.invalidDiffPage"));
     const selected = fold === undefined ? undefined : this.sections[fold];
-    if (fold !== undefined && (!selected || !selected.fold)) throw new Error("This context section is unavailable.");
+    if (fold !== undefined && (!selected || !selected.fold)) throw new Error(t("diff-engine.thisContextSectionIsUnavailable"));
     const total = selected ? selected.count : this.total;
-    if (cursor > Math.max(0, total - 1)) throw new Error("This diff page is outside the available range.");
+    if (cursor > Math.max(0, total - 1)) throw new Error(t("diff-engine.thisDiffPageIsOutsideTheAvailableRange"));
     const items: DiffPage["items"] = [];
     const end = Math.min(total, cursor + limit);
     if (selected) for (let i = cursor; i < end; i++) items.push(this.row(selected, i));

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { LlmMessageDTO } from "lumiverse-spindle-types";
 import type { SimulationScenario } from "./types";
 
@@ -10,16 +11,16 @@ export const PAST_TURNS = 5;
 /** Both future tests compare against the prompt that produced the latest reply, since that is what the provider cached. */
 export function scenarios(seed: string, endsWithUser: boolean): { scenarios: [SimulationScenario, SimulationScenario, SimulationScenario] } {
   const random = seededRandom(seed);
-  const words = ["lantern", "harbour", "garden", "compass", "rain", "window", "bridge", "letter"];
+  const words = [t("health.scenarios.sample.lantern"), t("health.scenarios.sample.harbour"), t("health.scenarios.sample.garden"), t("health.scenarios.sample.compass"), t("health.scenarios.sample.rain"), t("health.scenarios.sample.window"), t("health.scenarios.sample.bridge"), t("health.scenarios.sample.letter")];
   const word = () => words[Math.floor(random() * words.length)];
-  const user: LlmMessageDTO = { role: "user", content: `I found a ${word()} near the ${word()}. What happens next? [Cache simulation]` };
+  const user: LlmMessageDTO = { role: "user", content: t("health.scenarios.iFoundANearTheWhatHappensNextCache", { p0: word(), p1: word() }) };
   // A chat waiting on a reply needs one first, or the new message would be two user turns in a row.
-  const newTurn: LlmMessageDTO[] = endsWithUser ? [{ role: "assistant", content: "The scene continues. This is a synthetic reply for the cache simulation." }, user] : [user];
+  const newTurn: LlmMessageDTO[] = endsWithUser ? [{ role: "assistant", content: t("health.scenarios.theSceneContinuesThisIsASyntheticReplyFor") }, user] : [user];
   return {
     scenarios: [
-      { name: "Reference", purpose: "The prompt that produced your latest reply. Future Turns compare against this.", messages: [] },
-      { name: "Regenerate", purpose: "Regenerates your latest reply. The prompt should match exactly.", messages: [] },
-      { name: "New turn", purpose: "Sends a new message right after your latest reply. Most/all of your prompt should be the same, with only the latest few turns changing.", messages: newTurn },
+      { name: t("health.scenarios.reference"), purpose: t("health.scenarios.thePromptThatProducedYourLatestReplyFutureTurns"), messages: [] },
+      { name: t("health.scenarios.regenerate"), purpose: t("health.scenarios.regeneratesYourLatestReplyThePromptShouldMatchExactly"), messages: [] },
+      { name: t("health.scenarios.newTurn"), purpose: t("health.scenarios.sendsANewMessageRightAfterYourLatestReply"), messages: newTurn },
     ],
   };
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * How each Lumiverse macro behaves over the life of a chat.
  * Names are lowercase, the way the macro parser reports them, and include host aliases.
@@ -28,8 +29,8 @@ export const FOCUS = names(`
 export const ROOM_TURN = names("currentplayer current_player currentturn current_turn");
 
 /** Filled in per generation, so it can differ between sends. */
-const FETCHED = "Lumiverse fetches this for each generation, so it can differ between sends.";
-const LORE = "This is filled by whichever lore entries activate.";
+const FETCHED = t("health.macro-catalog.lumiverseFetchesThisForEachGenerationSoItCan");
+const LORE = t("health.macro-catalog.thisIsFilledByWhicheverLoreEntriesActivate");
 export const RETRIEVED = new Map<string, string>([
   ...[...names(`
     memories memoriesraw memoriesactive memoriescount longtermmemory chatmemory ltm
@@ -37,7 +38,7 @@ export const RETRIEVED = new Map<string, string>([
     entities entityfacts relationships arc memorysalience cortexactive entitycount charactercolors
     websearchcontext web_search_context lumiacouncildeliberation loomcouncilresult
   `)].map((name): [string, string] => [name, FETCHED]),
-  ["loomsummary", "This changes each time Loom writes a new summary."],
+  ["loomsummary", t("health.macro-catalog.thisChangesEachTimeLoomWritesANewSummary")],
   ["outlet", LORE], ["wi_marker", LORE], ["wimarker", LORE],
 ]);
 

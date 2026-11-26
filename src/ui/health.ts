@@ -1,3 +1,5 @@
+import { roleLabel } from "../i18n/labels";
+import { t } from "../i18n";
 import type { SpindleFrontendContext, SpindleModalHandle } from "lumiverse-spindle-types";
 import type { AuditInput, Finding, HealthReport, SimulationReport, SimulationStep, SimulationTicket, TimelineRow } from "../health/types";
 import { DEFAULT_ACCEPTABLE_DEPTH, DEFAULT_SETTINGS, errorText, type Classification, type Settings, type Snapshot } from "../shared";
@@ -17,7 +19,7 @@ const SOURCE_EVENTS = ["SETTINGS_UPDATED", "PRESET_CHANGED", "PRESET_DELETED", "
   "REGEX_SCRIPT_CHANGED", "REGEX_SCRIPT_DELETED", "MESSAGE_SENT", "MESSAGE_EDITED", "MESSAGE_DELETED", "MESSAGE_SWIPED", "SWIPE_EDITED", "CHAT_CHANGED", "GENERATION_BREAKDOWN_READY"];
 type Page = "health" | "simulation";
 const LUMIAGENT_URL = "https://github.com/AMousePad/LumiAgent";
-const TEST_LABELS = ["Reference", "Regenerate", "New turn"];
+const TEST_LABELS = [t("ui.health.reference"), t("ui.health.regenerate"), t("ui.health.newTurn")];
 type TestState = "held" | "allowed" | "broken";
 const testState = (step: SimulationStep): TestState => step.comparison.kind !== "break" ? "held" : step.timeline?.tolerated ? "allowed" : "broken";
 /** A lane's first prompt is what the rest compare against, so it is not a test. */
@@ -25,18 +27,18 @@ function simulationTests(result: SimulationReport) {
   return [...result.steps.flatMap((step, index) => index ? [{ lane: "steps" as const, index, step, label: TEST_LABELS[index] ?? step.name }] : []),
     ...result.history.flatMap((step, index) => {
       const ago = result.history.length - 1 - index;
-      return index ? [{ lane: "history" as const, index, step, label: ago ? `${ago} ${ago === 1 ? "turn" : "turns"} ago` : "Latest turn" }] : [];
+      return index ? [{ lane: "history" as const, index, step, label: ago ? t("ui.health.ago", { p0: ago, p1: ago === 1 ? "turn" : "turns" }) : t("ui.health.latestTurn") }] : [];
     })];
 }
 function testSentence(step: SimulationStep) {
   const data = step.timeline!, first = data.rows.find(row => row.root);
-  if (data.routeChanged) return "The connection or model changed, so the whole prompt is recached.";
+  if (data.routeChanged) return t("ui.health.theConnectionOrModelChangedSoTheWholePrompt");
   if (first) {
-    const place = `message ${(first.newIndex ?? first.oldIndex ?? 0) + 1}, ${turnName(first)}`;
-    return data.tolerated ? `Changes start at ${place}. That is inside your allowed tail.` : `Cache breaks at ${place}.`;
+    const place = t("ui.health.message", { p0: (first.newIndex ?? first.oldIndex ?? 0) + 1, p1: turnName(first) });
+    return data.tolerated ? t("ui.health.changesStartAtThatIsInsideYourAllowedTail", { p0: place }) : t("ui.health.cacheBreaksAt", { p0: place });
   }
-  if (step.comparison.kind === "first") return "This is the starting prompt the tests compare against.";
-  return step.comparison.kind === "append" ? "Only new text was added at the end. Everything before it stays cached." : "Nothing changed. The whole prompt stays cached.";
+  if (step.comparison.kind === "first") return t("ui.health.thisIsTheStartingPromptTheTestsCompareAgainst");
+  return step.comparison.kind === "append" ? t("ui.health.onlyNewTextWasAddedAtTheEndEverything") : t("ui.health.nothingChangedTheWholePromptStaysCached");
 }
 /** A break before the allowed tail can leave no checkpoint that far back, so the unchanged prefix may not be read either. */
 export function cacheMeter(step: SimulationStep, settings: Settings): HTMLElement[] {
@@ -44,11 +46,11 @@ export function cacheMeter(step: SimulationStep, settings: Settings): HTMLElemen
   const total = Math.max(1, data.kept + data.rewritten + data.added), meter = el("div", `lc-meter${atRisk ? " lc-meter-risk" : ""}`); meter.setAttribute("aria-hidden", "true");
   for (const [name, value] of [["kept", data.kept], ["lost", data.rewritten], ["new", data.added]] as const) { const part = el("i", `lc-meter-${name}`); part.style.flexGrow = String(value); meter.append(part); }
   const share = (value: number) => `${Math.round(value / total * 100)}%`;
-  const tail = `depth ${settings.acceptableDepth ?? DEFAULT_ACCEPTABLE_DEPTH}${settings.acceptableTokens != null ? ` and ${settings.acceptableTokens.toLocaleString()} tokens` : ""}`;
+  const tail = t("ui.health.depth", { p0: settings.acceptableDepth ?? DEFAULT_ACCEPTABLE_DEPTH, p1: settings.acceptableTokens != null ? t("ui.health.andTokens", { p0: settings.acceptableTokens.toLocaleString() }) : "" });
   const parts = atRisk
-    ? [`${share(data.kept)} is consistent but at risk of invalidation due to the remaining ${share(data.rewritten)} breaking cache outside of your allowed tail of ${tail}`]
-    : [`${share(data.kept)} cache consistent`, data.rewritten ? `${share(data.rewritten)} recached` : ""];
-  return [meter, el("p", `lc-muted lc-meter-copy${atRisk ? " lc-meter-copy-risk" : ""}`, [...parts, data.added ? `${share(data.added)} new` : ""].filter(Boolean).join(" · "))];
+    ? [t("ui.health.isConsistentButAtRiskOfInvalidationDueTo", { p0: share(data.kept), p1: share(data.rewritten), p2: tail })]
+    : [t("ui.health.cacheConsistent", { p0: share(data.kept) }), data.rewritten ? t("ui.health.recached", { p0: share(data.rewritten) }) : ""];
+  return [meter, el("p", `lc-muted lc-meter-copy${atRisk ? " lc-meter-copy-risk" : ""}`, [...parts, data.added ? t("ui.health.new", { p0: share(data.added) }) : ""].filter(Boolean).join(" · "))];
 }
 // The host allows two modals per extension, and the review modal may hold one.
 let turnModal: SpindleModalHandle | undefined;
@@ -58,31 +60,31 @@ export interface TurnDetail { row: TimelineRow; before?: Snapshot | null; after:
 export function openTurnModal(ctx: SpindleFrontendContext, client: Bridge, { row, before, after, tolerated, notes = [] }: TurnDetail) {
   closeTurnModal();
   const position = (row.newIndex ?? row.oldIndex ?? 0) + 1;
-  const modal = ctx.ui.showModal({ title: `Message ${position} \u00B7 ${KIND_LABELS[row.kind]}`, width: 1100, maxHeight: 820 }); turnModal = modal;
+  const modal = ctx.ui.showModal({ title: t("ui.health.message2", { p0: position, p1: KIND_LABELS[row.kind] }), width: 1100, maxHeight: 820 }); turnModal = modal;
   modal.onDismiss(() => { if (turnModal === modal) turnModal = undefined; });
   const body = el("div", "lc-root lc-modal lc-turn-modal");
   body.append(el("h3", "", turnName(row)), el("p", `lc-turn-why${isProblem(row) ? " lc-turn-why-bad" : ""}`, turnSentence(row, tolerated)));
   const sources = row.sources.length ? row.sources : row.parts.map(part => part.label);
   if (sources.length) {
-    const from = el("div", "lc-turn-sources"); from.append(el("strong", "", isProblem(row) ? "Changed part" : "Comes from"));
+    const from = el("div", "lc-turn-sources"); from.append(el("strong", "", isProblem(row) ? t("ui.health.changedPart") : t("ui.health.comesFrom")));
     for (const label of sources.slice(0, 12)) { const kind = row.parts.find(part => part.label === label)?.kind ?? row.kind, chip = el("span", "lc-tl-key", label); chip.dataset.kind = kind; chip.prepend(el("i")); from.append(chip); }
     body.append(from);
   }
-  if (notes.length) { const list = el("div", "lc-turn-notes"); list.append(el("strong", "", "Health found")); for (const note of notes) list.append(el("p", "lc-muted", `${note.title}. ${note.suggestion}`)); body.append(list); }
+  if (notes.length) { const list = el("div", "lc-turn-notes"); list.append(el("strong", "", t("ui.health.healthFound"))); for (const note of notes) list.append(el("p", "lc-muted", `${note.title}. ${note.suggestion}`)); body.append(list); }
   const same = !isProblem(row) && row.status !== "new";
   body.append(renderTurnDiff(before ?? undefined, after, { oldIndex: row.oldIndex, newIndex: row.newIndex, headerChanged: row.headerChanged, same }, client));
   modal.root.replaceChildren(body);
 }
 function turnSentence(row: TimelineRow, tolerated: boolean) {
-  const place = row.root ? tolerated ? "Changes start here, inside your allowed tail. " : "Cache breaks here. Because this is outside your tail, your entire context is at risk of cache invalidation. " : "";
+  const place = row.root ? tolerated ? t("ui.health.changesStartHereInsideYourAllowedTail") : t("ui.health.cacheBreaksHereBecauseThisIsOutsideYourTail") : "";
   switch (row.status) {
-    case "changed": return `${place}This message's text changed from the previous prompt.`;
-    case "added": return `${place}This message was not in the previous prompt, and it landed before older messages.`;
-    case "removed": return `${place}This message was in the previous prompt and is now gone.`;
-    case "rewritten": return "This message did not change, but it sits after the break, so it is recached.";
-    case "new": return "New text at the end of the prompt. This is normal growth and does not break the cache.";
-    case "kept": return "This message did not change and sits before any break, so it stays cached.";
-    default: return "Part of the starting prompt the tests compare against.";
+    case "changed": return t("ui.health.thisMessageSTextChangedFromThePreviousPrompt", { p0: place });
+    case "added": return t("ui.health.thisMessageWasNotInThePreviousPromptAnd", { p0: place });
+    case "removed": return t("ui.health.thisMessageWasInThePreviousPromptAndIs", { p0: place });
+    case "rewritten": return t("ui.health.thisMessageDidNotChangeButItSitsAfter");
+    case "new": return t("ui.health.newTextAtTheEndOfThePromptThis");
+    case "kept": return t("ui.health.thisMessageDidNotChangeAndSitsBeforeAny");
+    default: return t("ui.health.partOfTheStartingPromptTheTestsCompareAgainst");
   }
 }
 export class HealthPanel {
@@ -119,7 +121,7 @@ export class HealthPanel {
     this.unsubscribe.push(ctx.onBackendMessage(raw => {
       const event = raw as { type: string; completed: number; name: string; id?: string };
       if (event?.type === "agentDiagnostic" && typeof event.id === "string") void this.runFromAgent(event.id);
-      if (event?.type === "simulationProgress" && this.ticket && this.runningChat) { this.status = `Building: ${event.name}`; this.render(); }
+      if (event?.type === "simulationProgress" && this.ticket && this.runningChat) { this.status = t("ui.health.building", { p0: event.name }); this.render(); }
     }));
     this.render();
   }
@@ -155,7 +157,7 @@ export class HealthPanel {
     const box = el("div", "lc-empty"); box.append(icon(type, "lc-empty-icon"), el("h3", "", title)); if (text) box.append(el("p", "lc-muted", text)); return box;
   }
   private failure(message: string) {
-    const detail = el("details", "lc-error-detail"); detail.append(el("summary", "", "Check unavailable"), el("p", "lc-error", message)); return detail;
+    const detail = el("details", "lc-error-detail"); detail.append(el("summary", "", t("ui.health.checkUnavailable")), el("p", "lc-error", message)); return detail;
   }
   render() {
     if (this.disposed) return;
@@ -163,10 +165,10 @@ export class HealthPanel {
     const parent = this.root.closest<HTMLElement>(".lc-content"), scroll = parent?.scrollTop;
     const focused = this.root.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.focus : undefined;
     this.root.replaceChildren();
-    if (!this.input()) this.root.append(this.empty("Open a chat", "Your cache check will appear here."));
+    if (!this.input()) this.root.append(this.empty(t("ui.health.openAChat"), t("ui.health.yourCacheCheckWillAppearHere")));
     else {
       if (this.page === "health") this.renderHealth(); else this.renderSimulation();
-      const promo = el("p", "lc-promo"); promo.append("Struggling? ", el("strong", "", "LumiAgent"), " integrates with this extension to help make things cache consistent :) Get her ", externalLink("Here", LUMIAGENT_URL), ".");
+      const promo = el("p", "lc-promo"); promo.append(t("ui.health.struggling"), el("strong", "", "LumiAgent"), t("ui.health.integratesWithThisExtensionToHelpMakeThingsCache"), externalLink(t("ui.health.here"), LUMIAGENT_URL), ".");
       this.root.append(promo);
     }
     if (parent && scroll !== undefined) parent.scrollTop = scroll;
@@ -180,45 +182,45 @@ export class HealthPanel {
       if (this.toggleCategory) this.toggleCategory(category);
       else { this.settings = { ...this.settings, hiddenCategories: this.settings.hiddenCategories.includes(category) ? this.settings.hiddenCategories.filter(c=>c!==category) : [...this.settings.hiddenCategories,category] }; this.render(); }
     }));
-    else toolbar.append(el("span", "lc-health-pending", this.auditError ? "Check unavailable" : this.liveBusy || this.reviewBusy ? "Waiting for generation" : "Checking health…"));
-    const refresh = button("Refresh", () => { this.auditError = ""; this.auto.refresh(); }, "lc-quiet-button"); refresh.prepend(icon("refresh", this.auto.running ? "lc-spin" : ""));
-    refresh.dataset.focus = "refresh-health"; refresh.setAttribute("aria-label", "Refresh cache health");
-    refresh.title = report ? `Last checked ${new Date(report.at).toLocaleTimeString()}` : "Refresh cache health";
+    else toolbar.append(el("span", "lc-health-pending", this.auditError ? t("ui.health.checkUnavailable") : this.liveBusy || this.reviewBusy ? t("ui.health.waitingForGeneration") : t("ui.health.checkingHealth")));
+    const refresh = button(t("ui.health.refresh"), () => { this.auditError = ""; this.auto.refresh(); }, "lc-quiet-button"); refresh.prepend(icon("refresh", this.auto.running ? "lc-spin" : ""));
+    refresh.dataset.focus = "refresh-health"; refresh.setAttribute("aria-label", t("ui.health.refreshCacheHealth"));
+    refresh.title = report ? t("ui.health.lastChecked", { p0: new Date(report.at).toLocaleTimeString() }) : t("ui.health.refreshCacheHealth");
     refresh.disabled = this.auto.running || !!this.runningChat || this.liveBusy || this.reviewBusy; toolbar.append(refresh); this.root.append(toolbar);
     for(const control of toolbar.querySelectorAll<HTMLButtonElement>(".lc-pill-toggle")) control.disabled=this.savingSettings;
     if (this.auditError) this.root.append(this.failure(this.auditError));
     if (report) {
       const rows = filtered(report.findings, this.settings.hiddenCategories);
       if (rows.length) this.root.append(renderFindings(rows, this.open));
-      else this.root.append(actionable(report.findings).length ? this.empty("Categories hidden", "Select a category above to show its findings.") : this.empty("Nothing flagged", "No concrete cache risks found in this check."));
-      if (report.findingsOmitted) this.root.append(el("p", "lc-muted", `${report.findingsOmitted} more findings exceed the report limit.`));
+      else this.root.append(actionable(report.findings).length ? this.empty(t("ui.health.categoriesHidden"), t("ui.health.selectACategoryAboveToShowItsFindings")) : this.empty(t("ui.health.nothingFlagged"), t("ui.health.noConcreteCacheRisksFoundInThisCheck")));
+      if (report.findingsOmitted) this.root.append(el("p", "lc-muted", t("ui.health.moreFindingsExceedTheReportLimit", { p0: report.findingsOmitted })));
     } else if (!this.auditError && !this.liveBusy && !this.reviewBusy) {
       const skeleton = el("div", "lc-skeleton"); skeleton.setAttribute("aria-hidden", "true");
       for (let i = 0; i < 3; i++) skeleton.append(el("div")); this.root.append(skeleton);
     }
-    if ((this.liveBusy || this.reviewBusy) && report) this.root.append(el("p", "lc-inline-status", "Updates after generation finishes."));
+    if ((this.liveBusy || this.reviewBusy) && report) this.root.append(el("p", "lc-inline-status", t("ui.health.updatesAfterGenerationFinishes")));
   }
   private renderSimulation() {
     const input = this.input(), result = this.simulationKey === healthKey(input) ? this.simulation : undefined;
     const view = el("div", "lc-sim"); this.root.append(view);
-    const toolbar = el("div", "lc-section-toolbar"), run = button(result ? "Run again" : "Simulate caching", () => { void this.run(); }, "lc-primary"); run.prepend(icon("play"));
+    const toolbar = el("div", "lc-section-toolbar"), run = button(result ? t("ui.health.runAgain") : t("ui.health.simulateCaching"), () => { void this.run(); }, "lc-primary"); run.prepend(icon("play"));
     run.dataset.focus = "simulate"; run.disabled = !!this.runningChat || this.liveBusy || this.reviewBusy;
-    toolbar.append(run, el("span", "lc-muted", "Test Prompts and Historical Cache Behaviour")); view.append(toolbar);
+    toolbar.append(run, el("span", "lc-muted", t("ui.health.testPromptsAndHistoricalCacheBehaviour"))); view.append(toolbar);
     if (this.runningChat) {
       const state = el("div", "lc-progress-card"), spinner = icon("refresh", "lc-spin"); state.setAttribute("role", "status");
-      state.append(spinner, el("span", "", this.status || "Preparing simulation\u2026"));
-      if (this.ticket) state.append(button("Cancel", () => { void this.cancel(); }, "lc-text-button")); view.append(state); return;
+      state.append(spinner, el("span", "", this.status || t("ui.health.preparingSimulation")));
+      if (this.ticket) state.append(button(t("ui.health.cancel"), () => { void this.cancel(); }, "lc-text-button")); view.append(state); return;
     }
     if (this.error) view.append(this.failure(this.error));
-    if (!result) { view.append(this.empty("See where your cache breaks", "Builds your next few prompts and shows every message from start to end, with the ones that break cache marked.", "play")); return; }
+    if (!result) { view.append(this.empty(t("ui.health.seeWhereYourCacheBreaks"), t("ui.health.buildsYourNextFewPromptsAndShowsEveryMessage"), "play")); return; }
     if (result.error) view.append(el("p", "lc-error", result.error));
-    if (result.cleanupError) view.append(el("p", "lc-error", `Cleanup needed: ${result.cleanupError}${result.scratchChatId ? `\nCopy: ${result.scratchChatId}` : ""}`));
+    if (result.cleanupError) view.append(el("p", "lc-error", t("ui.health.cleanupNeeded", { p0: result.cleanupError, p1: result.scratchChatId ? t("ui.health.copy", { p0: result.scratchChatId }) : "" })));
     const tests = simulationTests(result), broken = tests.filter(test => testState(test.step) === "broken").length, allowed = tests.filter(test => testState(test.step) === "allowed").length;
     const verdict = el("div", `lc-verdict ${broken ? "lc-verdict-bad" : "lc-verdict-good"}`);
-    verdict.append(icon(broken ? "x" : "check"), el("strong", "", !tests.length ? "No test finished" : broken ? `Cache broke in ${broken} of ${tests.length} tests` : `Cache held in all ${tests.length} tests`));
-    if (allowed || !result.complete) verdict.append(el("span", "lc-muted", [allowed ? `${allowed} inside your allowed tail` : "", result.complete ? "" : "Incomplete run"].filter(Boolean).join(" \u00B7 ")));
+    verdict.append(icon(broken ? "x" : "check"), el("strong", "", !tests.length ? t("ui.health.noTestFinished") : broken ? t("ui.health.cacheBrokeInOfTests", { p0: broken, p1: tests.length }) : t("ui.health.cacheHeldInAllTests", { p0: tests.length })));
+    if (allowed || !result.complete) verdict.append(el("span", "lc-muted", [allowed ? t("ui.health.insideYourAllowedTail", { p0: allowed }) : "", result.complete ? "" : t("ui.health.incompleteRun")].filter(Boolean).join(" \u00B7 ")));
     view.append(verdict);
-    const picker = el("div", "lc-tests"); picker.setAttribute("role", "group"); picker.setAttribute("aria-label", "Choose a test");
+    const picker = el("div", "lc-tests"); picker.setAttribute("role", "group"); picker.setAttribute("aria-label", t("ui.health.chooseATest"));
     const addGroup = (title: string, group: typeof tests) => {
       if (!group.length) return;
       const row = el("div", "lc-test-group"); row.append(el("span", "lc-test-group-name", title));
@@ -229,7 +231,7 @@ export class HealthPanel {
       }
       picker.append(row);
     };
-    addGroup("Future Turns", tests.filter(test => test.lane === "steps")); addGroup("Past Turns", tests.filter(test => test.lane === "history")); view.append(picker);
+    addGroup(t("ui.health.futureTurns"), tests.filter(test => test.lane === "steps")); addGroup(t("ui.health.pastTurns"), tests.filter(test => test.lane === "history")); view.append(picker);
     const steps = result[this.lane]; this.step = Math.max(0, Math.min(this.step, steps.length - 1));
     const step = steps[this.step];
     if (step) {
@@ -239,8 +241,8 @@ export class HealthPanel {
         card.append(el("p", "lc-test-result", testSentence(step)));
         card.append(...cacheMeter(step, this.settings));
       }
-      if (this.lane === "history") card.append(el("p", "lc-muted", "Rebuilt with your current settings, so this is not an exact replay."));
-      if (step.clipping?.messagesDropped) card.append(el("p", "lc-issue-ink", `${step.clipping.messagesDropped} history messages clipped`));
+      if (this.lane === "history") card.append(el("p", "lc-muted", t("ui.health.rebuiltWithYourCurrentSettingsSoThisIsNot")));
+      if (step.clipping?.messagesDropped) card.append(el("p", "lc-issue-ink", t("ui.health.historyMessagesClipped", { p0: step.clipping.messagesDropped })));
       view.append(card);
       if (data) {
         const key = `${result.seed}:${this.lane}:${this.step}`;
@@ -248,12 +250,12 @@ export class HealthPanel {
         view.append(this.timeline.view.root);
       }
     }
-    const details = el("details", "lc-run-details"); details.append(el("summary", "", "Test details"));
+    const details = el("details", "lc-run-details"); details.append(el("summary", "", t("ui.health.testDetails")));
     const body = el("div", "lc-details-body");
-    if (step?.inputs.length) body.append(el("strong", "", "Test input"), el("pre", "lc-raw", step.inputs.map(message => `${message.role}:\n${String(message.content)}`).join("\n\n")));
-    if (step?.recordedPrompt) { const recorded = el("details"); recorded.append(el("summary", "", "Saved original prompt")); let opened = false; const saved = step.recordedPrompt;
+    if (step?.inputs.length) body.append(el("strong", "", t("ui.health.testInput")), el("pre", "lc-raw", step.inputs.map(message => `${roleLabel(message.role, true)}:\n${String(message.content)}`).join("\n\n")));
+    if (step?.recordedPrompt) { const recorded = el("details"); recorded.append(el("summary", "", t("ui.health.savedOriginalPrompt"))); let opened = false; const saved = step.recordedPrompt;
       recorded.addEventListener("toggle", () => { if (recorded.open && !opened) { opened = true; recorded.append(renderPrompt(saved, this.bridge)); } }); body.append(recorded); }
-    if (step?.recordedUsage?.read !== undefined) body.append(el("p", "lc-muted", `${step.recordedUsage.read.toLocaleString()} saved cache-read tokens`));
+    if (step?.recordedUsage?.read !== undefined) body.append(el("p", "lc-muted", t("ui.health.savedCacheReadTokens", { p0: step.recordedUsage.read.toLocaleString() })));
     for (const note of result.limitations) body.append(el("p", "lc-muted", note));
     details.append(body); view.append(details);
   }
@@ -265,7 +267,7 @@ export class HealthPanel {
     openTurnModal(this.ctx, this.bridge, { row, before: before?.snapshot, after: steps[index].snapshot, tolerated: !!steps[index].timeline?.tolerated, notes });
   }
   private async begin(input: AuditInput) {
-    this.runningChat = input.chatId; this.auto.suspend(true); this.error = ""; this.status = "Preparing simulation…"; this.render(); await this.auto.idle();
+    this.runningChat = input.chatId; this.auto.suspend(true); this.error = ""; this.status = t("ui.health.preparingSimulation"); this.render(); await this.auto.idle();
   }
   private end() { this.runningChat = undefined; this.ticket = undefined; this.auto.suspend(this.liveBusy || this.reviewBusy); this.render(); }
   private setSimulation(result: SimulationReport, input: AuditInput) { this.simulation = result; this.simulationKey = healthKey(input); const tests = simulationTests(result), first = tests.find(test => testState(test.step) === "broken") ?? tests.find(test => testState(test.step) === "allowed") ?? tests[0]; this.lane = first?.lane ?? "steps"; this.step = first?.index ?? 0; }
@@ -274,8 +276,8 @@ export class HealthPanel {
     try {
       const job = await this.bridge.call("agentClaim", { id }); claimed = true;
       kind = job.kind;
-      if (this.runningChat) throw new Error("LumiCache is already running a diagnostic in this browser. Retry when it finishes.");
-      ownsRun = true; await this.begin(job.input); this.status = "Diagnostic requested by LumiAgent…"; this.render();
+      if (this.runningChat) throw new Error(t("ui.health.lumiCacheIsAlreadyRunningADiagnosticInThisBrowser"));
+      ownsRun = true; await this.begin(job.input); this.status = t("ui.health.diagnosticRequestedByLumiAgent"); this.render();
       const input = { ...job.input, agentJobId: id };
       if (job.kind === "audit") this.auto.accept(await this.bridge.call("audit", { ...input, composition: await this.composition() }), job.input);
       else { const result = await simulate(this.bridge, input, ticket => { this.ticket = ticket; this.render(); }); this.setSimulation(result, job.input);
@@ -292,7 +294,7 @@ export class HealthPanel {
   }
   private async cancel() {
     if (!this.ticket) return;
-    try { await this.bridge.call("cancelSimulation", { id: this.ticket.id }); this.status = "Finishing cleanup…"; }
+    try { await this.bridge.call("cancelSimulation", { id: this.ticket.id }); this.status = t("ui.health.finishingCleanup"); }
     catch (error) { this.error = errorText(error); } this.render();
   }
   dispose() { this.disposed = true; closeTurnModal(); this.timeline?.view.dispose(); this.auto.dispose(); for (const off of this.unsubscribe) off(); }

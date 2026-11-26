@@ -1,3 +1,5 @@
+import { roleLabel } from "./i18n/labels";
+import { t } from "./i18n";
 import type { LlmMessageDTO } from "lumiverse-spindle-types";
 import { createHash } from "node:crypto";
 import type { Comparison, InspectionContext, PromptMessage, Snapshot } from "./shared";
@@ -46,7 +48,7 @@ export function snapshot(messages: LlmMessageDTO[], context: InspectionContext):
       reasoning_details: message.reasoning_details });
     const body = typeof message.content === "string" ? message.content : stableJson(message.content.map(inspectPart));
     size += header.length + body.length;
-    if (size > MAX_PROMPT_CHARACTERS) throw new Error("LumiCache cannot inspect prompts larger than 32 million characters. Turn monitoring off in LumiCache to send this request.");
+    if (size > MAX_PROMPT_CHARACTERS) throw new Error(t("compare.lumiCacheCannotInspectPromptsLargerThan32MillionCharacters"));
     normalized.push({ role: message.role, header, body });
   }
   // Lumiverse's depth: how many chat messages follow. The leading prefix sits above all history, so it has none.
@@ -57,7 +59,7 @@ export function snapshot(messages: LlmMessageDTO[], context: InspectionContext):
     normalized[index].depth = depth;
     if (history(messages[index])) depth++;
   }
-  return { at: Date.now(), model: route?.model ?? "Unresolved connection", route: stableJson(route ? {
+  return { at: Date.now(), model: route?.model ?? t("compare.unresolvedConnection"), route: stableJson(route ? {
     connectionId: route.connectionId, provider: route.provider, model: route.model, endpointOrigin: route.endpointOrigin,
     revision: route.connectionDispatchRevision,
   } : { dispatchKind: context.mainDispatch.dispatchKind, revision: context.mainDispatch.connectionDispatchRevision }), messages: normalized };
@@ -66,7 +68,7 @@ export function snapshot(messages: LlmMessageDTO[], context: InspectionContext):
 export function compare(before: Snapshot | null, after: Snapshot): Comparison {
   const result: Comparison = { kind: "first", routeChanged: false, firstMessage: null, commonMessages: 0,
     commonCharacters: 0, previousCharacters: before?.messages.reduce((n, m) => n + m.body.length, 0) ?? 0,
-    summary: "First request. A baseline will be kept after generation completes successfully." };
+    summary: t("compare.firstRequestABaselineWillBeKeptAfterGeneration") };
   if (!before) return result;
   result.routeChanged = before.route !== after.route;
   let extended = false;
@@ -82,11 +84,11 @@ export function compare(before: Snapshot | null, after: Snapshot): Comparison {
   }
   if (result.routeChanged || result.firstMessage !== null) {
     result.kind = "break";
-    result.summary = result.routeChanged ? "The connection, model or connection configuration changed."
-      : `The previous prompt prefix changes at message ${result.firstMessage! + 1} (${before.messages[result.firstMessage!].role}).`;
+    result.summary = result.routeChanged ? t("compare.theConnectionModelOrConnectionConfigurationChanged")
+      : t("compare.thePreviousPromptPrefixChangesAtMessage", { p0: result.firstMessage! + 1, p1: roleLabel(before.messages[result.firstMessage!].role, true) });
   } else {
     result.kind = extended || after.messages.length > before.messages.length ? "append" : "same";
-    result.summary = result.kind === "append" ? "The previous prompt prefix is unchanged; new content follows it." : "The assembled prompt is unchanged.";
+    result.summary = result.kind === "append" ? t("compare.thePreviousPromptPrefixIsUnchangedNewContentFollows") : t("compare.theAssembledPromptIsUnchanged");
   }
   return result;
 }

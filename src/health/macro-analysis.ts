@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { parseMacros, ScanLimit, type Node, type Call } from "./macro-syntax";
 import { ABSORBING, CARD, CLOCK, DELETES, FIXED, FOCUS, KEY_WRITES, PEEKS, PURE, RETRIEVED, ROOM_TURN, SETTINGS, TURN } from "./macro-catalog";
 export type MacroKind = "random" | "clock" | "turn" | "state" | "condition" | "opaque" | "variable";
@@ -54,11 +55,11 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
   const read = (id: string) => { if (settled(id)) reads.push(...variables.get(id)?.reads ?? []); else reads.push(id); };
   const explain = (ids: string[]) => ids.slice(0, 2).map(id => {
     const key = id.slice(id.indexOf(":") + 1), writer = options.writers?.[id], stored = options.variables?.[id], setting = id.startsWith("var:") ? options.settings?.[key] : undefined;
-    if (id.startsWith("flag:")) return `{{${key}}} only changes if you change this chat or your setup.`;
-    if (setting !== undefined && !writer?.length) return `"${key}" is a preset setting, currently "${setting.length > 40 ? `${setting.slice(0, 40)}…` : setting}".`;
-    if (writer?.length) return `"${key}" is set by ${writer.slice(0, 2).join(" and ")}.`;
-    if (stored !== undefined) return `"${key}" is currently "${stored.length > 40 ? `${stored.slice(0, 40)}…` : stored}".`;
-    return `Nothing LumiCache can see sets "${key}", so it changes only if you or an extension change it.`;
+    if (id.startsWith("flag:")) return t("health.macro-analysis.onlyChangesIfYouChangeThisChatOrYour", { p0: key });
+    if (setting !== undefined && !writer?.length) return t("health.macro-analysis.isAPresetSettingCurrently", { p0: key, p1: setting.length > 40 ? `${setting.slice(0, 40)}…` : setting });
+    if (writer?.length) return t("health.macro-analysis.isSetBy", { p0: key, p1: writer.slice(0, 2).join(t("health.macro-analysis.and")) });
+    if (stored !== undefined) return t("health.macro-analysis.isCurrently", { p0: key, p1: stored.length > 40 ? `${stored.slice(0, 40)}…` : stored });
+    return t("health.macro-analysis.nothingLumiCacheCanSeeSetsSoItChangesOnly", { p0: key });
   }).join(" ");
   const restore = (saved: Map<string, Value>) => { variables.clear(); for (const [key, entry] of saved) variables.set(key, entry); };
   const walk = (nodes: Node[], depth = 0, potential = false): Value => {
@@ -67,7 +68,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
   };
   const expand = (key: string, value: Value, depth: number, potential: boolean): Value => {
     if (!value.text?.includes("{{")) return value;
-    if (expanding.has(key)) return { effects: [...value.effects, { name: key, literal: `{{${key}}}`, kind: "opaque", level: "risk", reason: "Recursive macro reference." }] };
+    if (expanding.has(key)) return { effects: [...value.effects, { name: key, literal: `{{${key}}}`, kind: "opaque", level: "risk", reason: t("health.macro-analysis.recursiveMacroReference") }] };
     expanding.add(key);
     try { const result = walk(parseMacros(value.text), depth + 1, potential); return { ...result, effects: unique([...value.effects, ...result.effects]) }; }
     finally { expanding.delete(key); }
@@ -83,7 +84,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
     }
     if (name === "escape") return { text: (node.bodyLiteral ?? "").replaceAll("{", "\u0001").replaceAll("}", "\u0002"), effects: [] };
     const arg = (index: number, maybe = potential) => walk(node.args[index] ?? [], depth, maybe);
-    const unknownBranch = (value: Value) => ({ ...value, effects: uncertain(value.effects, `Execution depends on ${node.literal}`) });
+    const unknownBranch = (value: Value) => ({ ...value, effects: uncertain(value.effects, t("health.macro-analysis.executionDependsOn", { p0: node.literal })) });
     if (name === "if" || name === "unless") {
       const readsBefore = reads.length, unresolvedBefore = unresolved, fixedBefore = fixed, condition = combine(node.args.map((_, i) => arg(i)), " ");
       // The host also accepts bare variable names here, such as {{if .mood}}.
@@ -122,10 +123,10 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
       // A branch that already reports a changing value says more than the check around it.
       if (!moving.length && checked.length && !unknownGate && differs && settledBranches) result.effects.push(mark(node, "variable", "variabled", explain(checked)));
       else if ((unknownGate || !checked.length && !stableGate) && choice === undefined && !moving.length && settledBranches && differs)
-        result.effects.push(mark(node, "condition", "risk", "The selected branch depends on a runtime value."));
+        result.effects.push(mark(node, "condition", "risk", t("health.macro-analysis.theSelectedBranchDependsOnARuntimeValue")));
       // When the branches read differently, a changing check is a changing prompt.
       const texts = values.map(value => value.text), picks = texts.every(value => value !== undefined) && (branches.some(part => !part.condition) ? new Set(texts).size > 1 : texts.some(value => value !== ""));
-      const control = [...condition.effects, ...later].map(effect => picks && effect.level === "issue" ? { ...effect, reason: effect.reason ?? "This conditional checks a value that can change, so the text it picks can change." } : uncertain([effect], "A changing value controls this conditional; its effect depends on the selected branch.")[0]);
+      const control = [...condition.effects, ...later].map(effect => picks && effect.level === "issue" ? { ...effect, reason: effect.reason ?? t("health.macro-analysis.thisConditionalChecksAValueThatCanChangeSo") } : uncertain([effect], t("health.macro-analysis.aChangingValueControlsThisConditionalItsEffectDepends"))[0]);
       return { text: possible ? undefined : result.text, effects: unique([...control, ...result.effects]) };
     }
     if (name === "switch") {
@@ -140,7 +141,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
         outcomes.push(branch(candidate.output, depth, potential || maybe || !known)); if (known) break; maybe = true;
       }
       const value = combine(outcomes), calm = candidates.length > 1 && ![...selected.effects, ...value.effects].some(effect => effect.kind !== "variable");
-      const own = !calm ? [] : checked.length && !unknownGate ? [mark(node, "variable", "variabled", explain(checked))] : selected.text === undefined && (unknownGate || !stableGate) ? [mark(node, "condition", "risk", "The selected branch depends on a runtime value.")] : [];
+      const own = !calm ? [] : checked.length && !unknownGate ? [mark(node, "variable", "variabled", explain(checked))] : selected.text === undefined && (unknownGate || !stableGate) ? [mark(node, "condition", "risk", t("health.macro-analysis.theSelectedBranchDependsOnARuntimeValue"))] : [];
       return { text: maybe ? undefined : value.text, effects: unique([...selected.effects, ...value.effects, ...own]) };
     }
     if (["and", "or", "default"].includes(name)) {
@@ -184,11 +185,11 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
     if (Object.hasOwn(DELETES, name) || Object.hasOwn(KEY_WRITES, name) || name === "counter" || name === "toggle") {
       const scope = name === "counter" || name === "toggle" ? "var" : DELETES[name] ?? KEY_WRITES[name], clear = Object.hasOwn(DELETES, name);
       const key = arg(0).text?.trim(), id = `${scope}:${key}`, value = combine(node.args.slice(1).map((_, i) => arg(i + 1)));
-      sideEffects.push(...uncertain(value.effects, "The computed value is stored in a variable; later prompt use determines its effect."));
+      sideEffects.push(...uncertain(value.effects, t("health.macro-analysis.theComputedValueIsStoredInAVariableLater")));
       if (key === undefined) return empty();
       variables.set(id, clear ? { text: "", effects: [], assigned: !potential } : { effects: [] });
       // A counter's own output moves every time it runs.
-      if (name === "counter" || name === "toggle") { writes.push({ id, kind: "state", level: "risk" }); return { effects: [mark(node, "state", "risk", "This changes a variable each time it runs and emits the new value.")] }; }
+      if (name === "counter" || name === "toggle") { writes.push({ id, kind: "state", level: "risk" }); return { effects: [mark(node, "state", "risk", t("health.macro-analysis.thisChangesAVariableEachTimeItRunsAnd"))] }; }
       const changing = [...value.effects, ...controls.flat()].find(effect => !["opaque", "condition", "variable"].includes(effect.kind));
       if (changing) writes.push({ id, kind: changing.kind, level: changing.level === "issue" ? "issue" : "risk" }); else sets.push({ id, value: clear ? "" : undefined });
       return empty();
@@ -214,18 +215,18 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
         const changing = [...value.effects, ...controls.flat()].sort((a, b) => Number(b.level === "issue") - Number(a.level === "issue")).find(effect => !["opaque", "condition", "variable"].includes(effect.kind));
         if (key !== undefined && changing) writes.push({ id, kind: changing.kind, level: changing.level === "issue" ? "issue" : "risk" });
         else if (key !== undefined) sets.push({ id, value: value.text });
-        sideEffects.push(...uncertain(value.effects, "The computed value is stored in a variable; later prompt use determines its effect.")); return empty();
+        sideEffects.push(...uncertain(value.effects, t("health.macro-analysis.theComputedValueIsStoredInAVariableLater"))); return empty();
       }
       const amount = getter[1] === "inc" ? 1 : getter[1] === "dec" ? -1 : value.text !== undefined ? parseFloat(value.text) || 0 : undefined;
       const fixed = previous?.assigned === true && previous.text !== undefined && amount !== undefined;
       const result: Value = { assigned: fixed, text: fixed ? String((parseFloat(previous!.text!) || 0) + amount!) : undefined, effects: unique([...(previous?.effects ?? []), ...value.effects]) };
-      if (!fixed && amount !== 0) { result.effects.push(mark(node, "state", getter[2] === "var" ? "risk" : level, "This operation changes a variable and emits its new value.")); if (key !== undefined) writes.push({ id, kind: "state", level: getter[2] === "var" ? "risk" : level }); }
-      sideEffects.push(...uncertain(result.effects, "This operation changes a variable; later prompt use determines its effect."));
+      if (!fixed && amount !== 0) { result.effects.push(mark(node, "state", getter[2] === "var" ? "risk" : level, t("health.macro-analysis.thisOperationChangesAVariableAndEmitsItsNew"))); if (key !== undefined) writes.push({ id, kind: "state", level: getter[2] === "var" ? "risk" : level }); }
+      sideEffects.push(...uncertain(result.effects, t("health.macro-analysis.thisOperationChangesAVariableLaterPromptUseDetermines")));
       if (key !== undefined) variables.set(id, result); return result;
     }
-    if (ROOM_TURN.has(name)) return options.room === false ? { text: "", effects: [] } : { effects: [mark(node, "turn", "risk", "This follows whichever player is taking the turn.")] };
-    if (FOCUS.has(name)) return options.cardMode === "solo" ? { text: "", effects: [] } : { effects: [mark(node, "turn", "risk", "This follows whichever character is taking the turn.")] };
-    if (options.cardMode === "swap" && CARD.has(name)) return { effects: [mark(node, "turn", "risk", "This group chat swaps character cards, so this follows whichever character is focused.")] };
+    if (ROOM_TURN.has(name)) return options.room === false ? { text: "", effects: [] } : { effects: [mark(node, "turn", "risk", t("health.macro-analysis.thisFollowsWhicheverPlayerIsTakingTheTurn"))] };
+    if (FOCUS.has(name)) return options.cardMode === "solo" ? { text: "", effects: [] } : { effects: [mark(node, "turn", "risk", t("health.macro-analysis.thisFollowsWhicheverCharacterIsTakingTheTurn"))] };
+    if (options.cardMode === "swap" && CARD.has(name)) return { effects: [mark(node, "turn", "risk", t("health.macro-analysis.thisGroupChatSwapsCharacterCardsSoThisFollows"))] };
     if (options.references && Object.hasOwn(options.references, name)) return expand(`reference:${name}`, { text: options.references[name], effects: [] }, depth, potential);
     if (options.constants && Object.hasOwn(options.constants, name)) return { text: options.constants[name], effects: [] };
     if (SETTINGS.has(name)) { reads.push(`flag:${node.literal.replace(/^\{\{\W*|\W*\}\}$/g, "").split("::")[0]}`); return { effects: [] }; }
@@ -235,7 +236,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
     const input = combine([...args, ...(body ? [body] : [])]);
     if (hidden) { calls.splice(callsBefore); return empty(); }
     if (["presetblock", "pblock"].includes(name) || ["regexinstalled", "regex_installed", "hasregex", "has_regex"].includes(name) && (node.body || node.args.length > 1))
-      return { effects: [...input.effects, mark(node, "opaque", "risk", "This macro invokes content or a rule whose output is not available in this source. Inspect the assembled diff.")] };
+      return { effects: [...input.effects, mark(node, "opaque", "risk", t("health.macro-analysis.thisMacroInvokesContentOrARuleWhoseOutput"))] };
     if (FIXED.has(name)) { fixed++; return { effects: input.effects }; }
     const fetched = RETRIEVED.get(name);
     if (fetched) return { effects: [...input.effects, mark(node, "turn", "risk", fetched)] };
@@ -262,7 +263,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
         else { const choices = name === "shuffle" ? list(texts[0] ?? "") : texts; variable = new Set(choices).size > 1; if (!variable) fixed = choices[0] ?? ""; }
       }
       const effects = [...input.effects];
-      if (variable !== false) effects.push(mark(node, "random", variable === undefined ? "risk" : level, variable === undefined ? "The possible results depend on runtime arguments or the available selection pool." : undefined));
+      if (variable !== false) effects.push(mark(node, "random", variable === undefined ? "risk" : level, variable === undefined ? t("health.macro-analysis.thePossibleResultsDependOnRuntimeArgumentsOrThe") : undefined));
       return { text: fixed, effects };
     }
     if (name === "timediff" || name === "time_diff") {
@@ -274,7 +275,7 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
       if (args[1] && to !== "" && reads.length > argReads) return { effects: input.effects };
       return { effects: [...input.effects, mark(node, "clock", from !== undefined && (!args[1] || to === "") ? level : "risk")] };
     }
-    if (name === "randomlumia" || name === "idleduration" || name === "idle_duration") return { effects: [...input.effects, mark(node, name === "randomlumia" ? "random" : "clock", "risk", "The output depends on runtime arguments or available content.")] };
+    if (name === "randomlumia" || name === "idleduration" || name === "idle_duration") return { effects: [...input.effects, mark(node, name === "randomlumia" ? "random" : "clock", "risk", t("health.macro-analysis.theOutputDependsOnRuntimeArgumentsOrAvailableContent"))] };
     if (TRANSPARENT.has(name)) {
       if (name === "trim" && !node.body) { calls.splice(callsBefore); return empty(); }
       const value = body ?? args[args[0]?.text === "@data" ? 1 : 0] ?? empty(), constant = value.text;
@@ -288,12 +289,12 @@ export function scanMacros(text: string, options: MacroOptions = {}): MacroScan 
     }
     if (PURE.has(name)) { fixed++; if (!ABSORBING.has(name)) return { effects: input.effects }; }
     else if (reads.length === argReads) unresolved++;
-    return { effects: uncertain(input.effects, `Nested in ${node.literal}; its final output depends on this operation.`) };
+    return { effects: uncertain(input.effects, t("health.macro-analysis.nestedInItsFinalOutputDependsOnThisOperation", { p0: node.literal })) };
   };
   try { const value = walk(parseMacros(text)); for (const call of calls) options.onCall?.(call); return { effects: unique([...value.effects, ...sideEffects]), calls, writes, sets }; }
   catch (error) {
     if (!(error instanceof ScanLimit || error instanceof RangeError)) throw error;
-    return { effects: [{ kind: "opaque", level: "risk", name: "analysis-limit", literal: "Macro analysis limit", reason: "This source exceeds the static analysis budget. Use simulation and the Cache Diff to inspect its output." }], calls, writes: [], sets: [] };
+    return { effects: [{ kind: "opaque", level: "risk", name: "analysis-limit", literal: t("health.macro-analysis.macroAnalysisLimit"), reason: t("health.macro-analysis.thisSourceExceedsTheStaticAnalysisBudgetUseSimulation") }], calls, writes: [], sets: [] };
   }
 }
 export const volatileMacros = (text: string, options?: MacroOptions) => scanMacros(text, options).effects;

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createHash } from "node:crypto";
 import type { ChatDTO, DryRunResultDTO, LlmMessageDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { compare, snapshot, stableJson } from "../compare";
@@ -37,7 +38,7 @@ export class HealthService {
   constructor(private api: SpindleAPI, private busy: (user: string, chat: string) => boolean,
     private progress: (user: string, session: string, completed: number, name: string) => void,
     private settings: (user: string) => Promise<Settings> = async () => DEFAULT_SETTINGS) {}
-  private assertIdle(user: string, chat: string) { if (this.busy(user, chat)) throw new Error("Finish or stop the live generation before running a cache check."); }
+  private assertIdle(user: string, chat: string) { if (this.busy(user, chat)) throw new Error(t("health.service.finishOrStopTheLiveGenerationBeforeRunningA")); }
   private preview(user: string, sources: Sources, chatId = sources.chat.id, generationType = "normal"): Promise<PreparedPreview> {
     const input = { chatId, connectionId: sources.connection.id, personaId: sources.persona?.id,
       presetId: sources.preset?.id, generationType, includeRequestMessages: true };
@@ -65,16 +66,16 @@ export class HealthService {
     } catch { return false; }
   }
   async prepare(user: string, session: string | undefined, input: AuditInput): Promise<SimulationTicket> {
-    if (!session) throw new Error("Open LumiCache in a connected browser to simulate caching.");
+    if (!session) throw new Error(t("health.service.openLumiCacheInAConnectedBrowserToSimulateCaching"));
     this.assertIdle(user, input.chatId);
     for (const [id, job] of this.jobs) if (!job.running && job.expires < Date.now()) this.jobs.delete(id);
-    if (this.preparing.has(user) || [...this.jobs.values()].some(job => job.user === user)) throw new Error("A cache simulation is already being prepared or running. Cancel it before starting another.");
-    if (this.preparing.size + this.jobs.size >= 8) throw new Error("Too many simulations are active. Try again after one finishes.");
+    if (this.preparing.has(user) || [...this.jobs.values()].some(job => job.user === user)) throw new Error(t("health.service.aCacheSimulationIsAlreadyBeingPreparedOrRunning"));
+    if (this.preparing.size + this.jobs.size >= 8) throw new Error(t("health.service.tooManySimulationsAreActiveTryAgainAfterOne"));
     this.preparing.add(user);
     try {
       const sources = await collectSources(this.api, user, input), messages = await this.api.chat.getMessages(input.chatId);
-      const last = messages.at(-1); if (!last) throw new Error("Send a message in this chat before running a simulation.");
-      const id = await uuid(), ticket: SimulationTicket = { id, sourceChatId: input.chatId, lastMessageId: last.id, branchName: `LumiCache simulation ${id}`,
+      const last = messages.at(-1); if (!last) throw new Error(t("health.service.sendAMessageInThisChatBeforeRunningA"));
+      const id = await uuid(), ticket: SimulationTicket = { id, sourceChatId: input.chatId, lastMessageId: last.id, branchName: t("health.service.lumiCacheSimulation", { p0: id }),
         copy: hasAudio(messages) ? "import" : "branch" };
       const timer = setTimeout(() => { if (!this.jobs.get(id)?.running) this.jobs.delete(id); }, TICKET_MS); timer.unref?.();
       this.jobs.set(id, { user, session, sources, ticket, expires: Date.now() + TICKET_MS, running: false, cancelled: false, timer });
@@ -91,13 +92,13 @@ export class HealthService {
   private async discard(user: string, job: Job, chatId: string) {
     const chat = await this.api.chats.get(chatId, user);
     if (!chat) return;
-    if (!this.ours(chat, job)) throw new Error("The copy's identity changed; it was preserved.");
-    if (hasAudio(await this.api.chat.getMessages(chatId))) throw new Error("The copy contains audio attachments, so it was kept to protect the original audio files.");
-    if (!await this.api.chats.delete(chatId, user)) throw new Error("The temporary branch could not be deleted.");
+    if (!this.ours(chat, job)) throw new Error(t("health.service.theCopySIdentityChangedItWasPreserved"));
+    if (hasAudio(await this.api.chat.getMessages(chatId))) throw new Error(t("health.service.theCopyContainsAudioAttachmentsSoItWasKept"));
+    if (!await this.api.chats.delete(chatId, user)) throw new Error(t("health.service.theTemporaryBranchCouldNotBeDeleted"));
   }
   cancel(user: string, session: string | undefined, id: string) {
     const job = this.jobs.get(id);
-    if (!job || job.user !== user || job.session !== session) throw new Error("This simulation is no longer available in this browser.");
+    if (!job || job.user !== user || job.session !== session) throw new Error(t("health.service.thisSimulationIsNoLongerAvailableInThisBrowser"));
     if (job.running) job.cancelled = true; else { clearTimeout(job.timer); this.jobs.delete(id); }
     return job;
   }
@@ -108,28 +109,28 @@ export class HealthService {
   }
   async run(user: string, session: string | undefined, id: string, scratchChatId: string): Promise<SimulationReport> {
     const job = this.jobs.get(id);
-    if (!job || job.user !== user || job.session !== session || job.running || job.expires < Date.now()) throw new Error("This simulation ticket expired or belongs to another browser.");
+    if (!job || job.user !== user || job.session !== session || job.running || job.expires < Date.now()) throw new Error(t("health.service.thisSimulationTicketExpiredOrBelongsToAnotherBrowser"));
     job.running = true;
     let scratch: ChatDTO;
     try {
       const candidate = await this.api.chats.get(scratchChatId, user);
-      if (!this.ours(candidate, job)) throw new Error("The simulation copy does not match this ticket. No messages were changed.");
+      if (!this.ours(candidate, job)) throw new Error(t("health.service.theSimulationCopyDoesNotMatchThisTicketNo"));
       scratch = candidate;
     } catch (error) { job.running = false; throw error; }
     clearTimeout(job.timer);
     const plan = scenarios(id, job.sources.messages?.at(-1)?.is_user === true);
     const report: SimulationReport = { sourceChatId: job.sources.chat.id, at: Date.now(), complete: false, steps: [], history: [], seed: id,
       limitations: [],
-      health: { chatId: job.sources.chat.id, at: Date.now(), preset: job.sources.preset?.name ?? "No preset", model: job.sources.connection.model,
+      health: { chatId: job.sources.chat.id, at: Date.now(), preset: job.sources.preset?.name ?? t("health.service.noPreset"), model: job.sources.connection.model,
         provider: job.sources.connection.provider, findings: [], entriesScanned: job.sources.lore.length, blocksScanned: 0 } };
     const clonedRules: string[] = [];
-    if (scratch.metadata.lumicache_omitted_audio) report.limitations.push(`${scratch.metadata.lumicache_omitted_audio} audio attachments were excluded from the disposable copy because the host treats their files as message-owned. Audio-related cache behavior is not tested; original audio is preserved.`);
+    if (scratch.metadata.lumicache_omitted_audio) report.limitations.push(t("health.service.audioAttachmentsWereExcludedFromTheDisposableCopyBecause", { p0: scratch.metadata.lumicache_omitted_audio }));
     try {
       const sourceMessages = await this.api.chat.getMessages(job.sources.chat.id), initialCopy = await this.api.chat.getMessages(scratch.id);
       // Audio added after preparation reached the branch. Stop before anything removes a message; cleanup keeps such a copy.
-      if (hasAudio(initialCopy)) throw new Error("The chat gained audio attachments during setup. Run the simulation again.");
+      if (hasAudio(initialCopy)) throw new Error(t("health.service.theChatGainedAudioAttachmentsDuringSetupRunThe"));
       if (sourceMessages.at(-1)?.id !== job.ticket.lastMessageId || sourceMessages.length !== initialCopy.length || sourceMessages.some((message, index) => message.content !== initialCopy[index].content || message.is_user !== initialCopy[index].is_user))
-        throw new Error("The source conversation changed before the simulation started. Retry with the latest history.");
+        throw new Error(t("health.service.theSourceConversationChangedBeforeTheSimulationStartedRetry"));
       // A branch keeps the source's variable tracking and fork markers. Without them the copy's deletions cannot replay variable state.
       if (scratch.metadata.lumicache_simulation !== id) {
         const metadata = { ...scratch.metadata };
@@ -141,11 +142,11 @@ export class HealthService {
       if (Number.isInteger(anchorIndex) && anchorIndex >= 0 && initialCopy[anchorIndex]) {
         if (scratch.metadata.context_history_anchor_message_id !== initialCopy[anchorIndex].id)
           scratch = await this.api.chats.update(scratch.id, { metadata: { ...scratch.metadata, context_history_anchor_message_id: initialCopy[anchorIndex].id } }, user);
-        report.limitations.push("The current context anchor is preserved for future scenarios. Historical samples before that anchor are reconstructed without it.");
+        report.limitations.push(t("health.service.theCurrentContextAnchorIsPreservedForFutureScenarios"));
       }
       const branchPreset = await this.api.presets.getActive(scratch.id, user);
       if (branchPreset.preset_id !== job.sources.active.preset_id || stableJson(branchPreset.block_states) !== stableJson(job.sources.active.block_states))
-        throw new Error("The disposable branch does not resolve to the source chat's preset and block selections. The simulation was stopped.");
+        throw new Error(t("health.service.theDisposableBranchDoesNotResolveToTheSource"));
       for (const rule of job.sources.regex) if (rule.scope === "chat" && rule.scope_id === job.sources.chat.id) {
         const { id: _id, created_at: _created, updated_at: _updated, ...fields } = rule;
         const clone = await this.api.regex_scripts.create({ ...fields, script_id: await uuid(), folder: "", scope_id: scratch.id, preset_id: null }, user);
@@ -158,17 +159,17 @@ export class HealthService {
         interceptorDeadlineAt: Date.now(), mainDispatch: { dispatchKind: "concrete", connectionDispatchRevision: null,
           descriptor: { connectionId: job.sources.connection.id, provider: result.provider, model: result.model, endpointOrigin: "Simulation", connectionDispatchRevision: null } } });
       const readSnapshot = (result: PreparedPreview) => {
-        if (!result.request_messages) throw new Error("The host did not return prepared request messages. Update Lumiverse to run this simulation.");
+        if (!result.request_messages) throw new Error(t("health.service.theHostDidNotReturnPreparedRequestMessagesUpdate"));
         const after = snapshot(result.request_messages, contextFor(result));
         totalCharacters += after.messages.reduce((n, message) => n + message.header.length + message.body.length, 0);
-        if (totalCharacters > 256_000_000) throw new Error("The simulation report exceeds the 256-million-character limit. Completed previews remain available.");
+        if (totalCharacters > 256_000_000) throw new Error(t("health.service.theSimulationReportExceedsThe256MillionCharacterLimit"));
         return after;
       };
       const [referenceScenario, regenerateScenario, newTurnScenario] = plan.scenarios;
       const cutoffs = historicalCutoffs(sourceMessages), replied = cutoffs.at(-1) === sourceMessages.length - 1;
       const checkpoint = (name: string) => {
         this.assertIdle(user, job.sources.chat.id);
-        if (job.cancelled) throw new Error("Simulation cancelled. Completed previews are shown below.");
+        if (job.cancelled) throw new Error(t("health.service.simulationCancelledCompletedPreviewsAreShownBelow"));
         this.progress(user, job.session, completed++, name);
       };
       const rewind = async (cutoff: number) => {
@@ -184,15 +185,15 @@ export class HealthService {
         const after = readSnapshot(result), outline = promptOutline(after, result.request_messages!, result.breakdown);
         const changedSources = base ? changedBreakdown(base.result, result) : [];
         const comparison = compare(base?.snapshot ?? null, after);
-        if (comparison.kind === "first") comparison.summary = "Reference prompt for the forward simulation. No model request was sent.";
+        if (comparison.kind === "first") comparison.summary = t("health.service.referencePromptForTheForwardSimulationNoModelRequest");
         const tolerated = base ? await this.tolerated(user, base.result.request_messages!, result.request_messages!, comparison, contextFor(result)) : false;
         const timeline = buildTimeline(base?.snapshot ?? null, base?.outline ?? null, after, outline, comparison, tolerated);
         if (!base) {
           const settings = await this.settings(user);
           report.health = withCacheTtl(await classifyDepth(analyze(job.sources, result), settings, result.messages, this.api, user), job.sources, settings);
           for (const finding of report.health.findings) if (finding.id.startsWith("context-")) reportedContext.add(finding.id);
-          if (scratch.metadata.lumicache_omitted_audio) report.health.findings.push({ id: "audio-not-simulated", level: "unknown", title: "Audio attachment caching was not simulated", source: "Attachments",
-            detail: `${scratch.metadata.lumicache_omitted_audio} audio attachments were excluded from the disposable copy to preserve their original files.`, suggestion: "Use the original request's diff and saved provider usage to inspect audio-related changes." });
+          if (scratch.metadata.lumicache_omitted_audio) report.health.findings.push({ id: "audio-not-simulated", level: "unknown", title: t("health.service.audioAttachmentCachingWasNotSimulated"), source: t("health.service.attachments"),
+            detail: t("health.service.audioAttachmentsWereExcludedFromTheDisposableCopyTo", { p0: scratch.metadata.lumicache_omitted_audio }), suggestion: t("health.service.useTheOriginalRequestSDiffAndSavedProvider") });
           base = { result, snapshot: after, outline };
         }
         else for (const finding of clippingFindings(result.contextClipStats).filter(f => f.level !== "info")) {
@@ -201,8 +202,8 @@ export class HealthService {
           report.health.findings.push({ ...finding, id: `step-${report.steps.length}-${finding.id}`, source: scenario.name });
         }
         report.steps.push({ name: scenario.name, purpose: scenario.purpose, inputs: scenario.messages, snapshot: after, comparison, clipping: result.contextClipStats, changedSources, timeline });
-        if (comparison.kind === "break") report.health.findings.push({ id: `simulation-${report.steps.length}`, level: tolerated ? "info" : "issue", category: "Simulation", title: `${scenario.name}: the assembled prefix changed`, source: changedSources.join(", ") || "Assembled prompt",
-          detail: comparison.summary, suggestion: "Open this step's diff to see what changed. Provider cache loss has not been measured." });
+        if (comparison.kind === "break") report.health.findings.push({ id: `simulation-${report.steps.length}`, level: tolerated ? "info" : "issue", category: "Simulation", title: t("health.service.theAssembledPrefixChanged", { p0: scenario.name }), source: changedSources.join(", ") || t("health.service.assembledPrompt"),
+          detail: comparison.summary, suggestion: t("health.service.openThisStepSDiffToSeeWhatChanged") });
       };
       // New turn needs the latest reply in history and the reference needs it gone, so it builds first.
       checkpoint(newTurnScenario.name);
@@ -216,12 +217,12 @@ export class HealthService {
       await record(newTurnScenario, nextTurn);
       const historical: Array<{ cutoff: number; preview: PreparedPreview; step: SimulationReport["steps"][number] }> = [];
       for (const cutoff of [...cutoffs].reverse()) {
-        checkpoint(`Past turn through message ${cutoff}`);
+        checkpoint(t("health.service.pastTurnThroughMessage", { p0: cutoff }));
         await rewind(cutoff);
         const result = await this.preview(user, job.sources, scratch.id), after = readSnapshot(result);
         const saved = await this.api.generate.getBreakdown(sourceMessages[cutoff].id, user);
         const recorded = saved?.messages?.map(message => ({ ...message, role: message.role as "user" | "assistant" | "system" }));
-        const step = { name: `History through message ${cutoff}`, purpose: "What actually happened next in your chat, added on top of the turn before it.", inputs: [],
+        const step = { name: t("health.service.historyThroughMessage", { p0: cutoff }), purpose: t("health.service.whatActuallyHappenedNextInYourChatAddedOn"), inputs: [],
           snapshot: after, comparison: compare(null, after), clipping: result.contextClipStats, changedSources: [], historyThrough: cutoff,
           recordedUsage: reportedUsage(saved, sourceMessages[cutoff].id),
           ...(recorded ? { recordedPrompt: readSnapshot({ ...result, model: saved!.model, provider: saved!.provider, request_messages: recorded }) } : {}) };
@@ -230,23 +231,23 @@ export class HealthService {
       let earlierOutline: OutlineTurn[] | null = null;
       for (const [index, item] of historical.entries()) {
         item.step.comparison = compare(historical[index - 1]?.step.snapshot ?? null, item.step.snapshot);
-        if (!index) { item.step.comparison.summary = "Reference prompt for the historical reconstruction, built using today's settings."; item.step.purpose = "The oldest of your recent turns. Past Turns build forward from here."; }
+        if (!index) { item.step.comparison.summary = t("health.service.referencePromptForTheHistoricalReconstructionBuiltUsingToday"); item.step.purpose = t("health.service.theOldestOfYourRecentTurnsPastTurnsBuild"); }
         item.step.changedSources = index ? changedBreakdown(historical[index - 1].preview, item.preview) : [];
         const earlier = historical[index - 1], outline = promptOutline(item.step.snapshot, item.preview.request_messages!, item.preview.breakdown);
         const tolerated = earlier ? await this.tolerated(user, earlier.preview.request_messages!, item.preview.request_messages!, item.step.comparison, contextFor(item.preview)) : false;
         item.step.timeline = buildTimeline(earlier?.step.snapshot ?? null, earlierOutline, item.step.snapshot, outline, item.step.comparison, tolerated);
         earlierOutline = outline;
-        if (item.step.comparison.kind === "break") report.health.findings.push({ id: `historical-${item.cutoff}`, level: tolerated ? "info" : "issue", category: "Simulation", title: `${item.step.name}: reconstructed prefix changed`, source: item.step.changedSources.join(", ") || "Historical reconstruction",
-          detail: item.step.comparison.summary, suggestion: "Compare the reconstructed prompts. Saved historical usage is shown separately where available." });
+        if (item.step.comparison.kind === "break") report.health.findings.push({ id: `historical-${item.cutoff}`, level: tolerated ? "info" : "issue", category: "Simulation", title: t("health.service.reconstructedPrefixChanged", { p0: item.step.name }), source: item.step.changedSources.join(", ") || t("health.service.historicalReconstruction"),
+          detail: item.step.comparison.summary, suggestion: t("health.service.compareTheReconstructedPromptsSavedHistoricalUsageIsShown") });
       }
-      report.limitations.push(cutoffs.length ? `Reconstructed ${cutoffs.length} past turns with today's configuration. Historical settings, variable state, lore timing and memory indexes are not restored.` : "No earlier completed user/assistant turns were available for historical reconstruction.");
-      if (signature(await this.api.chat.getMessages(job.sources.chat.id)) !== sourceBefore) report.limitations.push("The original conversation changed while the simulation ran; this report describes the branch created at the start.");
-      if (signature(await collectSources(this.api, user, job.sources.input)) !== signature(job.sources)) throw new Error("The chat configuration changed during simulation. The previews are retained, but rerun the check for a consistent result.");
+      report.limitations.push(cutoffs.length ? t("health.service.reconstructedPastTurnsWithTodaySConfigurationHistoricalSettings", { p0: cutoffs.length }) : t("health.service.noEarlierCompletedUserAssistantTurnsWereAvailableFor"));
+      if (signature(await this.api.chat.getMessages(job.sources.chat.id)) !== sourceBefore) report.limitations.push(t("health.service.theOriginalConversationChangedWhileTheSimulationRanThis"));
+      if (signature(await collectSources(this.api, user, job.sources.input)) !== signature(job.sources)) throw new Error(t("health.service.theChatConfigurationChangedDuringSimulationThePreviewsAre"));
       report.complete = true;
     } catch (error) { report.error = errorText(error); }
     finally {
       const errors: string[] = [];
-      for (const ruleId of clonedRules) try { await this.api.regex_scripts.delete(ruleId, user); } catch (error) { errors.push(`Temporary regex ${ruleId}: ${errorText(error)}`); }
+      for (const ruleId of clonedRules) try { await this.api.regex_scripts.delete(ruleId, user); } catch (error) { errors.push(t("health.service.temporaryRegex", { p0: ruleId, p1: errorText(error) })); }
       try { await this.discard(user, job, scratch.id); } catch (error) { errors.push(errorText(error)); }
       if (errors.length) { report.cleanupError = errors.join("\n"); report.scratchChatId = scratch.id; }
       this.jobs.delete(id);

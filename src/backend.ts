@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { SpindleAPI } from "lumiverse-spindle-types";
 import { BaselineStore } from "./baseline";
 import { sentUsage } from "./health/analyze";
@@ -67,12 +68,12 @@ async function cacheTtlParameters(raw: HostContext, config: Settings): Promise<R
   return route ? ttlParameters(route, config) : undefined;
 }
 function text(value: unknown): string {
-  if (typeof value !== "string" || !value || value.length > 200) throw new Error("Invalid LumiCache request.");
+  if (typeof value !== "string" || !value || value.length > 200) throw new Error(t("backend.invalidLumiCacheRequest"));
   return value;
 }
 new CatBridge(spindle, guard, settings, plannedBreakEpoch).register();
-if (!spindle.host.capabilities["interceptor-context-v1"]) throw new Error("LumiCache requires a Lumiverse build with bound interceptor context.");
-if (!spindle.host.capabilities["uuid-v1"]) throw new Error("LumiCache requires a Lumiverse build with Spindle UUID support.");
+if (!spindle.host.capabilities["interceptor-context-v1"]) throw new Error(t("backend.lumiCacheRequiresALumiverseBuildWithBoundInterceptorContext"));
+if (!spindle.host.capabilities["uuid-v1"]) throw new Error(t("backend.lumiCacheRequiresALumiverseBuildWithSpindleUUIDSupport"));
 spindle.on("CHAT_DELETED", (event, user) => {
   const id = (event as { id?: unknown } | null)?.id;
   if (user && typeof id === "string") { guard.forget(user, id); autoRefresh.cancel(user, id); }
@@ -142,7 +143,7 @@ spindle.onFrontendMessage((raw, user, session) => {
           spindle.sendToFrontend({ type: "changed" }, user); break;
         }
         case "keepWarm": {
-          if (typeof input.enabled !== "boolean") throw new Error("Invalid Keep Cache Warm request.");
+          if (typeof input.enabled !== "boolean") throw new Error(t("backend.invalidKeepCacheWarmRequest"));
           const chatId = input.chatId === undefined ? undefined : text(input.chatId);
           const next = { ...validateSettings(await settings(user)), autoRefreshEnabled: input.enabled };
           await saveSettings(spindle.userStorage, user, next);
@@ -153,7 +154,7 @@ spindle.onFrontendMessage((raw, user, session) => {
           spindle.sendToFrontend({ type: "changed" }, user); break;
         }
         case "decide":
-          if (typeof input.allow !== "boolean") throw new Error("Invalid review decision.");
+          if (typeof input.allow !== "boolean") throw new Error(t("backend.invalidReviewDecision"));
           guard.decide(user, session, text(input.id), input.allow); break;
         case "clear": guard.clear(user, text(input.chatId)); break;
         case "audit": {
@@ -182,7 +183,7 @@ spindle.onFrontendMessage((raw, user, session) => {
           finally { agent.cancelledTicket(user, session, ticket); }
           break;
         }
-        default: throw new Error("Unknown LumiCache operation.");
+        default: throw new Error(t("backend.unknownLumiCacheOperation"));
       }
       spindle.sendToFrontend({ type: "reply", id: request.id, value: await prompts.pack(value, user, session) }, user, { frontendSessionId: session });
     } catch (error) { spindle.sendToFrontend({ type: "reply", id: request.id, error: errorText(error) }, user, { frontendSessionId: session }); }

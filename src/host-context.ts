@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { GenerationStartedPayloadDTO, InterceptorContextDTO, SpindleAPI } from "lumiverse-spindle-types";
 import type { InspectionContext } from "./shared";
 
@@ -7,11 +8,11 @@ export type HostContext = Partial<InterceptorContextDTO> & { userId: string; cha
 export async function connectionDispatch(api: Pick<SpindleAPI, "connections">, connectionId: string | undefined, userId: string, model: string): Promise<InspectionContext["mainDispatch"]> {
   const connection = connectionId ? await api.connections.get(connectionId, userId)
     : (await api.connections.list(userId)).find(connection => connection.is_default);
-  if (!connection) throw new Error("LumiCache could not inspect the selected connection.");
+  if (!connection) throw new Error(t("host-context.lumiCacheCouldNotInspectTheSelectedConnection"));
   let origin = "Provider default endpoint";
   if (connection.api_url) {
     try { origin = new URL(connection.api_url).origin; }
-    catch { throw new Error("LumiCache could not read the selected connection endpoint."); }
+    catch { throw new Error(t("host-context.lumiCacheCouldNotReadTheSelectedConnectionEndpoint")); }
   }
   const revision = `${connection.id}:${connection.updated_at}`;
   return { descriptor: { connectionId: connection.id, provider: connection.provider, model, endpointOrigin: origin, connectionDispatchRevision: revision }, connectionDispatchRevision: revision, dispatchKind: "concrete" };
@@ -27,10 +28,10 @@ export class HostContexts {
   }
   async resolve(raw: HostContext, api: Pick<SpindleAPI, "connections">): Promise<InspectionContext> {
     const started = this.active.get(this.key(raw.userId, raw.chatId));
-    if (!started || (raw.generationId && raw.generationId !== started.generationId)) throw new Error("LumiCache could not match this prompt to its live generation. Stop and retry the request.");
+    if (!started || (raw.generationId && raw.generationId !== started.generationId)) throw new Error(t("host-context.lumiCacheCouldNotMatchThisPromptToItsLive"));
     const dispatch = raw.mainDispatch ?? await connectionDispatch(api, raw.connectionId, raw.userId, started.model);
     raw.signal.throwIfAborted();
-    if (this.active.get(this.key(raw.userId, raw.chatId)) !== started) throw new Error("The generation ended while LumiCache was preparing its check.");
+    if (this.active.get(this.key(raw.userId, raw.chatId)) !== started) throw new Error(t("host-context.theGenerationEndedWhileLumiCacheWasPreparingItsCheck"));
     return { userId: raw.userId, chatId: raw.chatId, generationId: started.generationId, frontendSessionId: raw.frontendSessionId ?? started.frontendSessionId,
       isDryRun: raw.isDryRun === true || raw.dryRun === true, signal: raw.signal,
       interceptorDeadlineAt: raw.interceptorDeadlineAt ?? Date.now() + 295_000, mainDispatch: dispatch };

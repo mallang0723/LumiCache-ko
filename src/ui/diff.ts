@@ -1,3 +1,5 @@
+import { roleLabel } from "../i18n/labels";
+import { t } from "../i18n";
 import type { Check, Snapshot } from "../shared";
 import { errorText } from "../shared";
 import type { DiffFold, DiffPage, DiffRow } from "../diff-engine";
@@ -41,18 +43,18 @@ function widen(host: HTMLElement, value: number | undefined) {
   const digits = String(value).length;
   if (digits > Number(host.style.getPropertyValue("--lc-num") || 0)) host.style.setProperty("--lc-num", String(digits));
 }
-function foldLabel(item: DiffFold) { return `Expand context · ${item.characters.toLocaleString()} unchanged characters`; }
+function foldLabel(item: DiffFold) { return t("ui.diff.expandContextUnchangedCharacters", { p0: item.characters.toLocaleString() }); }
 
 export function renderPrompt(snapshot: Snapshot, client: Client): HTMLElement {
   return renderMessages(undefined, snapshot, client);
 }
 export function renderDiff(check: Check, client: Client): HTMLElement {
-  if (!check.before) return el("p", "lc-muted", "Send a reply to inspect the cache diff.");
+  if (!check.before) return el("p", "lc-muted", t("ui.diff.sendAReplyToInspectTheCacheDiff"));
   const root = el("div", "lc-diffs");
   if (check.comparison.routeChanged) {
-    const detail = el("details", "lc-change"); detail.open = true; detail.append(el("summary", "", "Connection / model changed"));
+    const detail = el("details", "lc-change"); detail.open = true; detail.append(el("summary", "", t("ui.diff.connectionModelChanged")));
     const pair = el("div", "lc-pair");
-    for (const [label, value] of [["Before", check.before.route], ["After", check.after.route]]) {
+    for (const [label, value] of [[t("ui.diff.before"), check.before.route], [t("ui.diff.after"), check.after.route]]) {
       const panel = el("div"); panel.append(el("strong", "", label), el("pre", "lc-raw", JSON.stringify(JSON.parse(value), null, 2))); pair.append(panel);
     }
     detail.append(pair); root.append(detail);
@@ -63,11 +65,11 @@ function renderMessages(before: Snapshot | undefined, after: Snapshot, client: C
   const root = el("div", "lc-diffs"), toolbar = el("div", "lc-toolbar"), list = el("div");
   let showWhitespace = false, includeUnchanged = false, revision = 0;
   const whitespace = el("input"); whitespace.type = "checkbox";
-  const field = el("label", "lc-muted"); field.append(whitespace, document.createTextNode("Show whitespace")); toolbar.append(field);
+  const field = el("label", "lc-muted"); field.append(whitespace, document.createTextNode(t("ui.diff.showWhitespace"))); toolbar.append(field);
   const include = el("input"); include.type = "checkbox";
-  const includeField = el("label", "lc-muted"); includeField.append(include, document.createTextNode("Include unchanged messages")); toolbar.append(includeField);
+  const includeField = el("label", "lc-muted"); includeField.append(include, document.createTextNode(t("ui.diff.includeUnchangedMessages"))); toolbar.append(includeField);
   includeField.hidden = !before;
-  const display = el("details", "lc-diff-options"); display.append(el("summary", "", "Display options"), toolbar); root.append(display, list);
+  const display = el("details", "lc-diff-options"); display.append(el("summary", "", t("ui.diff.displayOptions")), toolbar); root.append(display, list);
   whitespace.addEventListener("change", () => {
     showWhitespace = whitespace.checked;
     for (const node of root.querySelectorAll<HTMLElement>(".lc-line-text")) { const value = painted.get(node); if (value) paint(node, value.text, value.spans, showWhitespace); }
@@ -78,7 +80,7 @@ function renderMessages(before: Snapshot | undefined, after: Snapshot, client: C
     const node = el("div", `lc-diff-row lc-${kind}${before ? "" : " lc-reference"}`);
     const number = lineNumber(row); widen(host, number);
     const gutter = el("span", "lc-line-number", startsLine(row) && number !== undefined ? String(number) : "");
-    if (row.oldLine !== undefined && row.newLine !== undefined && row.oldLine !== row.newLine) gutter.title = `Line ${row.oldLine} before, ${row.newLine} now`;
+    if (row.oldLine !== undefined && row.newLine !== undefined && row.oldLine !== row.newLine) gutter.title = t("ui.diff.lineBeforeNow", { p0: row.oldLine, p1: row.newLine });
     const sign = kind === "add" ? "+ " : kind === "remove" ? "− " : "  ";
     const value = el("span", "lc-line-text"); paint(value, `${sign}${row.text}`, row.spans?.map(([start, end]) => [start + sign.length, end + sign.length]), showWhitespace);
     node.append(gutter, value); return node;
@@ -110,15 +112,15 @@ function renderMessages(before: Snapshot | undefined, after: Snapshot, client: C
   }
   function message(change: MessageChange, open: boolean) {
     const details = el("details", "lc-change"), body = el("div", "lc-message-diff");
-    const identity = `message ${(change.newIndex ?? change.oldIndex ?? 0) + 1}${change.depth !== undefined ? ` · depth ${change.depth}` : change.nextDepth !== undefined ? ` · next depth ${change.nextDepth}` : ""}`;
-    details.append(el("summary", "", `${change.role[0].toUpperCase() + change.role.slice(1)} · ${identity}${before && change.kind === "added" ? " · added" : before && change.kind === "removed" ? " · removed" : ""}`), body);
+    const identity = t("ui.diff.message", { p0: (change.newIndex ?? change.oldIndex ?? 0) + 1, p1: change.depth !== undefined ? t("ui.diff.depth", { p0: change.depth }) : change.nextDepth !== undefined ? t("ui.diff.nextDepth", { p0: change.nextDepth }) : "" });
+    details.append(el("summary", "", `${roleLabel(change.role)} · ${identity}${before && change.kind === "added" ? t("ui.diff.added") : before && change.kind === "removed" ? t("ui.diff.removed") : ""}`), body);
     let rendered = false, request = 0;
     const show = () => {
       if (!details.open) { request++; rendered = false; body.replaceChildren(); return; }
       if (rendered) return; rendered = true; const active = ++request;
       for (const part of change.headerChanged ? ["header", "body"] as const : ["body"] as const) {
-        const panel = el("div"); if (part === "header") body.append(el("h3", "", "Message metadata changed"));
-        panel.append(el("p", "lc-muted", "Loading diff…")); body.append(panel);
+        const panel = el("div"); if (part === "header") body.append(el("h3", "", t("ui.diff.messageMetadataChanged")));
+        panel.append(el("p", "lc-muted", t("ui.diff.loadingDiff"))); body.append(panel);
         void client.call("diffOpen", { before: before?.reference, after: after.reference!, oldIndex: change.oldIndex, newIndex: change.newIndex, part }).then(result => {
           if (active === request) showPage(panel, result.id, result.page);
         }).catch(error => { if (active === request) panel.replaceChildren(el("p", "lc-error", errorText(error))); });
@@ -127,13 +129,13 @@ function renderMessages(before: Snapshot | undefined, after: Snapshot, client: C
     details.addEventListener("toggle", show); if (open) { details.open = true; show(); } return details;
   }
   async function load() {
-    const current = ++revision; list.replaceChildren(el("p", "lc-muted", "Loading changed messages…"));
+    const current = ++revision; list.replaceChildren(el("p", "lc-muted", t("ui.diff.loadingChangedMessages")));
     try {
-      if (!after.reference || before && !before.reference) throw new Error("Prompt reference unavailable. Refresh the cache check.");
+      if (!after.reference || before && !before.reference) throw new Error(t("ui.diff.promptReferenceUnavailableRefreshTheCacheCheck"));
       const first = await client.call("diffList", { before: before?.reference, after: after.reference, cursor: 0, includeUnchanged });
       if (current !== revision) return;
       list.replaceChildren();
-      if (first.unchanged) list.append(el("p", "lc-muted", `${first.unchanged.toLocaleString()} unchanged messages${includeUnchanged ? " included" : " hidden"}`));
+      if (first.unchanged) list.append(el("p", "lc-muted", t("ui.diff.unchangedMessages", { p0: first.unchanged.toLocaleString(), p1: includeUnchanged ? t("ui.diff.included") : t("ui.diff.hidden") })));
       if (first.note) list.append(el("p", "lc-muted", first.note));
       const items = el("div"); list.append(items);
       const append = (page: typeof first) => {
@@ -161,7 +163,7 @@ export function renderTurnDiff(before: Snapshot | undefined, after: Snapshot, ta
   let showWhitespace = false;
   if (paired) {
     const toggle = el("input"); toggle.type = "checkbox";
-    const field = el("label", "lc-muted lc-sbs-tools"); field.append(toggle, document.createTextNode("Show whitespace")); root.append(field);
+    const field = el("label", "lc-muted lc-sbs-tools"); field.append(toggle, document.createTextNode(t("ui.diff.showWhitespace"))); root.append(field);
     toggle.addEventListener("change", () => {
       showWhitespace = toggle.checked;
       for (const node of root.querySelectorAll<HTMLElement>(".lc-line-text")) { const value = painted.get(node); if (value) paint(node, value.text, value.spans, showWhitespace); }
@@ -203,7 +205,7 @@ export function renderTurnDiff(before: Snapshot | undefined, after: Snapshot, ta
     append(first);
   }
   const open = (part: "body" | "header", host: HTMLElement) => {
-    const loading = el("p", "lc-muted", "Loading…"); host.append(loading);
+    const loading = el("p", "lc-muted", t("ui.diff.loading")); host.append(loading);
     const reference = onlyBefore ? before?.reference : after.reference, index = onlyBefore ? target.oldIndex : target.newIndex;
     const input = paired ? { before: before!.reference, after: after.reference!, oldIndex: target.oldIndex, newIndex: target.newIndex, part } : { after: reference!, newIndex: index, part };
     void client.call("diffOpen", input).then(result => {
@@ -213,8 +215,8 @@ export function renderTurnDiff(before: Snapshot | undefined, after: Snapshot, ta
     }).catch(error => loading.replaceWith(el("p", "lc-error", errorText(error))));
   };
   if (paired) {
-    const heads = el("div", "lc-sbs-heads"); heads.append(el("strong", "", "Before"), el("strong", "", "Now")); root.append(heads);
-    if (target.headerChanged) { const panel = el("div"); root.append(el("h3", "", "Message metadata changed"), panel); open("header", panel); root.append(el("h3", "", "Message text")); }
+    const heads = el("div", "lc-sbs-heads"); heads.append(el("strong", "", t("ui.diff.before")), el("strong", "", t("ui.diff.now"))); root.append(heads);
+    if (target.headerChanged) { const panel = el("div"); root.append(el("h3", "", t("ui.diff.messageMetadataChanged")), panel); open("header", panel); root.append(el("h3", "", t("ui.diff.messageText"))); }
   }
   const panel = el("div"); root.append(panel); open("body", panel);
   return root;

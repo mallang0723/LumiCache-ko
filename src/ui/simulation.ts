@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AuditInput, SimulationReport, SimulationTicket } from "../health/types";
 import { BackendReplyError, type Bridge } from "./bridge";
 import { simulationCopy } from "../health/copy";
@@ -13,11 +14,11 @@ export async function nativeAPI(path: string, method = "GET", body?: unknown, al
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(timeout) });
   } catch (error) {
     if ((error as { name?: string })?.name !== "TimeoutError") throw error;
-    throw new Error(`Lumiverse did not answer ${method} ${path.split("/")[0]} within ${Math.round(timeout / 1000)} seconds. Your chat was not changed.`);
+    throw new Error(t("ui.simulation.lumiverseDidNotAnswerWithinSecondsYourChatWas", { p0: method, p1: path.split("/")[0], p2: Math.round(timeout / 1000) }));
   }
   if (response.status === 404 && allow404) return null;
   const value = await response.json();
-  if (!response.ok) throw new Error(value.error || `Lumiverse returned ${response.status}.`);
+  if (!response.ok) throw new Error(value.error || t("ui.simulation.lumiverseReturned", { p0: response.status }));
   return value;
 }
 export async function simulate(bridge: Pick<Bridge, "call">, input: AuditInput & { agentJobId?: string }, prepared: (ticket: SimulationTicket) => void,
@@ -32,14 +33,14 @@ export async function simulate(bridge: Pick<Bridge, "call">, input: AuditInput &
       const branch = await api(`chats/${encodeURIComponent(input.chatId)}/branch`, "POST", { message_id: ticket.lastMessageId, name: ticket.branchName });
       if (typeof branch?.id === "string" && branch.id !== input.chatId) scratchId = branch.id;
       if (!scratchId || branch.name !== ticket.branchName || branch.metadata?.branched_from !== input.chatId)
-        throw new Error("Lumiverse returned an unexpected simulation copy. The source chat was not modified.");
+        throw new Error(t("ui.simulation.lumiverseReturnedAnUnexpectedSimulationCopyTheSourceChat"));
     } else {
       const source = await api(`chats/${encodeURIComponent(input.chatId)}/export`, "GET", undefined, false, TRANSFER_MS);
       const copy = simulationCopy(source, ticket);
-      if (JSON.stringify(copy).length > 64_000_000) throw new Error("The conversation is too large to copy for this simulation (64 million characters). Cache health checks are still available.");
+      if (JSON.stringify(copy).length > 64_000_000) throw new Error(t("ui.simulation.theConversationIsTooLargeToCopyForThis"));
       const imported = await api("chats/import", "POST", copy, false, TRANSFER_MS);
       if (typeof imported.chat_id !== "string" || imported.chat_id === input.chatId || imported.name !== ticket.branchName)
-        throw new Error("Lumiverse returned an unexpected simulation copy. The source chat was not modified.");
+        throw new Error(t("ui.simulation.lumiverseReturnedAnUnexpectedSimulationCopyTheSourceChat"));
       scratchId = imported.chat_id;
     }
     if (profile) {
@@ -55,21 +56,21 @@ export async function simulate(bridge: Pick<Bridge, "call">, input: AuditInput &
     // Once submitted, the backend owns branch cleanup even if this browser disconnects or times out.
     if (scratchId && !submitted && ticket.copy === "import") {
       try { await api(`chats/${encodeURIComponent(scratchId)}`, "DELETE", undefined, true); }
-      catch { cleanupErrors.push(`The temporary branch ${scratchId} could not be removed.`); }
+      catch { cleanupErrors.push(t("ui.simulation.theTemporaryBranchCouldNotBeRemoved", { p0: scratchId })); }
     }
     if (scratchId && profileCopied && (!submitted || report)) {
       try { await api(`preset-profiles/chat/${encodeURIComponent(scratchId)}`, "DELETE", undefined, true); }
-      catch { cleanupErrors.push(`The simulation's temporary preset profile ${scratchId} could not be removed.`); }
+      catch { cleanupErrors.push(t("ui.simulation.theSimulationSTemporaryPresetProfileCouldNotBe", { p0: scratchId })); }
     }
     if (!submitted && ticket.copy === "branch" && scratchId) {
       try { await bridge.call("cancelSimulation", { id: ticket.id, scratchChatId: scratchId }); }
-      catch (error) { cleanupErrors.push(`The temporary branch ${scratchId} could not be removed: ${error instanceof Error ? error.message : String(error)}`); }
+      catch (error) { cleanupErrors.push(t("ui.simulation.theTemporaryBranchCouldNotBeRemoved2", { p0: scratchId, p1: error instanceof Error ? error.message : String(error) })); }
     } else if (!submitted) {
       try { await bridge.call("cancelSimulation", { id: ticket.id }); } catch { /* The preparation ticket may have expired already. */ }
     }
     if (cleanupErrors.length) {
       if (report) { report.cleanupError = [report.cleanupError, ...cleanupErrors].filter(Boolean).join("\n"); report.scratchChatId = scratchId; }
-      else primaryError = new Error(`${primaryError instanceof Error ? primaryError.message : "Simulation failed."}\n${cleanupErrors.join("\n")}`);
+      else primaryError = new Error(`${primaryError instanceof Error ? primaryError.message : t("ui.simulation.simulationFailed")}\n${cleanupErrors.join("\n")}`);
     }
   }
   if (primaryError) throw primaryError;

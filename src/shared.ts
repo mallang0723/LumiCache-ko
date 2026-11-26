@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { StepTimeline } from "./health/types";
 export type Mode = "pause" | "warn" | "off";
 export type Classification = "risk" | "issue" | "depth" | "variabled";
@@ -84,7 +85,7 @@ export interface Operations {
   cancelSimulation: { input: { id: string; scratchChatId?: string }; output: void };
 }
 export interface Reply { type: "reply"; id: string; value?: unknown; error?: string }
-export const COVERAGE = "Compares assembled prompts before sending. Later host/provider changes, tools, cache expiry and provider cache state are not visible here. This is a cache-risk check, not a confirmed cache hit or miss.";
+export const COVERAGE = t("shared.comparesAssembledPromptsBeforeSendingLaterHostProviderChanges");
 export function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 /** Endpoint names only allow lowercase, and user IDs can have capitals. LumiBooks encodes the same way. */
 export const cacheModeEndpoint = (user: string): string => `lumi_books.cache_mode.${Array.from(new TextEncoder().encode(user), byte => byte.toString(16).padStart(2, "0")).join("")}`;

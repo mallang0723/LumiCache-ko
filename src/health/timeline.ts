@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { AssemblyBreakdownEntryDTO, LlmMessageDTO } from "lumiverse-spindle-types";
 import { lumibooksSummary } from "../compare";
 import { alignMessages } from "../prompt-store";
@@ -44,13 +45,13 @@ export function promptOutline(snapshot: Snapshot, messages: LlmMessageDTO[], bre
     const source = flags[index], text = message.body, role = message.role;
     const base = { role, preview: clean(text, 110), characters: text.length };
     if (history(source)) {
-      const label = clean(source.name || (role === "user" ? "User" : role === "assistant" ? "Assistant" : "System"), 60);
+      const label = clean(source.name || (role === "user" ? t("health.timeline.user") : role === "assistant" ? t("health.timeline.assistant") : t("health.timeline.system")), 60);
       const chatIndex = source.sourceIndexInChat ?? source.__sourceIndexInChat;
       return { ...base, kind: "story" as const, label, injected: false, ...(chatIndex !== undefined ? { chatIndex } : {}), parts: [{ kind: "story" as const, label, start: 0, end: text.length }] };
     }
     const summary = source && lumibooksSummary(source);
     if (summary !== undefined) {
-      const label = clean(`LumiBooks · ${summary || "Summary"}`, 120);
+      const label = clean(`LumiBooks · ${summary || t("health.timeline.summary")}`, 120);
       return { ...base, kind: "memory" as const, label, injected: true, parts: [{ kind: "memory" as const, label, start: 0, end: text.length }] };
     }
     const injected = firstHistory >= 0 && index > firstHistory;
@@ -64,15 +65,15 @@ export function promptOutline(snapshot: Snapshot, messages: LlmMessageDTO[], bre
       for (const [from, to] of free(start, start + content.length, covered)) { parts.push({ kind, label, start: from, end: to }); covered.push([from, to]); }
       covered.sort((a, b) => a[0] - b[0]);
     }
-    for (const [from, to] of free(0, text.length, covered)) if (text.slice(from, to).trim()) parts.push({ kind: fallback, label: fallback === "world" ? "World info" : injected ? "Injected text" : "Prompt text", start: from, end: to });
+    for (const [from, to] of free(0, text.length, covered)) if (text.slice(from, to).trim()) parts.push({ kind: fallback, label: fallback === "world" ? t("health.timeline.worldInfo") : injected ? t("health.timeline.injectedText") : t("health.timeline.promptText"), start: from, end: to });
     parts.sort((a, b) => a.start - b.start);
     const merged: TurnPart[] = [];
     for (const part of parts) { const last = merged.at(-1); if (last?.label === part.label && last.kind === part.kind) last.end = part.end; else merged.push({ ...part }); }
-    const bounded = merged.length > MAX_PARTS ? [...merged.slice(0, MAX_PARTS - 1), { ...merged[MAX_PARTS - 1], end: merged.at(-1)!.end, label: `${merged.length - MAX_PARTS + 1} more sources` }] : merged;
+    const bounded = merged.length > MAX_PARTS ? [...merged.slice(0, MAX_PARTS - 1), { ...merged[MAX_PARTS - 1], end: merged.at(-1)!.end, label: t("health.timeline.moreSources", { p0: merged.length - MAX_PARTS + 1 }) }] : merged;
     const largest = [...bounded].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
     const names = new Set(bounded.map(part => part.label));
     return { ...base, kind: largest?.kind ?? fallback, injected, parts: bounded,
-      label: largest ? `${largest.label}${names.size > 1 ? ` +${names.size - 1}` : ""}` : "Empty message" };
+      label: largest ? `${largest.label}${names.size > 1 ? ` +${names.size - 1}` : ""}` : t("health.timeline.emptyMessage") };
   });
 }
 function changedRange(before: string, after: string): { before: [number, number]; after: [number, number] } {

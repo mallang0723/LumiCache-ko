@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { SpindleFrontendContext } from "lumiverse-spindle-types";
 import type { Operations, Reply } from "../shared";
 export class BackendReplyError extends Error {}
@@ -20,12 +21,12 @@ export class Bridge {
     });
   }
   call<K extends keyof Operations>(operation: K, input: Operations[K]["input"]): Promise<Operations[K]["output"]> {
-    if (this.disposed) return Promise.reject(new Error("Extension unloaded."));
+    if (this.disposed) return Promise.reject(new Error(t("ui.bridge.extensionUnloaded")));
     return new Promise((resolve, reject) => {
       // Hosts before frontend-uuid-v1 have no ctx.uuid, and a request ID only has to be unique to this page.
-      const id = this.ctx.uuid?.v4() ?? `${this.idPrefix}-${++this.sequence}`;
+      const id = (this.ctx as SpindleFrontendContext & { uuid?: { v4(): string } }).uuid?.v4() ?? `${this.idPrefix}-${++this.sequence}`;
       const timeout = operation === "simulate" ? 300_000 : operation === "audit" || operation === "prepareSimulation" ? 120_000 : 15_000;
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error("LumiCache did not respond. Check the connection and extension permissions.")); }, timeout);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(t("ui.bridge.lumiCacheDidNotRespondCheckTheConnectionAndExtension"))); }, timeout);
       this.pending.set(id, { resolve: value => resolve(value as Operations[K]["output"]), reject, timer });
       try { this.ctx.sendToBackend({ type: "request", id, operation, input }); }
       catch (error) { clearTimeout(timer); this.pending.delete(id); reject(error); }
@@ -33,7 +34,7 @@ export class Bridge {
   }
   dispose() {
     this.disposed = true; this.unsubscribe();
-    for (const request of this.pending.values()) { clearTimeout(request.timer); request.reject(new Error("Extension unloaded.")); }
+    for (const request of this.pending.values()) { clearTimeout(request.timer); request.reject(new Error(t("ui.bridge.extensionUnloaded"))); }
     this.pending.clear();
   }
 }

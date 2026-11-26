@@ -1,22 +1,23 @@
+import { t } from "../i18n";
 import type { StepTimeline, TimelineRow, TurnKind, TurnStatus } from "../health/types";
 import { button, el } from "./elements";
 
-export const KIND_LABELS: Record<TurnKind, string> = { system: "System prompt", character: "Character", persona: "Persona", world: "World info", story: "Story", injection: "Injection", memory: "Memory", extension: "Extension", other: "Other" };
-export const STATUS_LABELS: Record<TurnStatus, string> = { base: "", kept: "", new: "New", rewritten: "Recached", changed: "Changed", added: "Added", removed: "Removed" };
+export const KIND_LABELS: Record<TurnKind, string> = { system: t("ui.timeline.systemPrompt"), character: t("ui.timeline.character"), persona: t("ui.timeline.persona"), world: t("ui.timeline.worldInfo"), story: t("ui.timeline.story"), injection: t("ui.timeline.injection"), memory: t("ui.timeline.memory"), extension: t("ui.timeline.extension"), other: t("ui.timeline.other") };
+export const STATUS_LABELS: Record<TurnStatus, string> = { base: "", kept: "", new: t("ui.timeline.new"), rewritten: t("ui.timeline.recached"), changed: t("ui.timeline.changed"), added: t("ui.timeline.added"), removed: t("ui.timeline.removed") };
 export const isProblem = (row: TimelineRow) => row.status === "changed" || row.status === "added" || row.status === "removed";
-export const tokens = (characters: number) => { const value = Math.round(characters / 4); return `~${value >= 1000 ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}k` : value} tok`; };
-export const turnName = (row: TimelineRow) => row.kind === "story" && row.chatIndex !== undefined ? `Turn ${row.chatIndex + 1} · ${row.label}` : row.label;
-const breakText = (tolerated: boolean) => tolerated ? "Change starts here, inside your allowed tail." : "Cache breaks here. Because this is outside your tail, your entire context is at risk of cache invalidation.";
+export const tokens = (characters: number) => { const value = Math.round(characters / 4); return t("ui.timeline.tok", { p0: value >= 1000 ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}k` : value }); };
+export const turnName = (row: TimelineRow) => row.kind === "story" && row.chatIndex !== undefined ? t("ui.timeline.turn", { p0: row.chatIndex + 1, p1: row.label }) : row.label;
+const breakText = (tolerated: boolean) => tolerated ? t("ui.timeline.changeStartsHereInsideYourAllowedTail") : t("ui.timeline.cacheBreaksHereBecauseThisIsOutsideYourTail");
 
-const depthText = (row: TimelineRow) => row.depth !== undefined ? { short: `d${row.depth}`, long: `Depth ${row.depth} in the previous prompt` }
-  : row.nextDepth !== undefined ? { short: `next d${row.nextDepth}`, long: `Depth ${row.nextDepth} once sent` } : undefined;
+const depthText = (row: TimelineRow) => row.depth !== undefined ? { short: t("ui.timeline.depthShort", { p0: row.depth }), long: t("ui.timeline.depthInThePreviousPrompt", { p0: row.depth }) }
+  : row.nextDepth !== undefined ? { short: t("ui.timeline.nextD", { p0: row.nextDepth }), long: t("ui.timeline.depthOnceSent", { p0: row.nextDepth }) } : undefined;
 
 export interface TimelineView { root: HTMLElement; attached(): void; dispose(): void }
 /** The rail is the list's scrollbar, so a colored band always lines up with the turns it stands for. */
 export function renderTimeline(data: StepTimeline, open: (row: TimelineRow) => void): TimelineView {
   const root = el("div", `lc-tl${data.tolerated ? " lc-tl-tolerated" : ""}`), head = el("div", "lc-tl-head"), legend = el("div", "lc-tl-legend");
   const body = el("div", "lc-tl-body"), rail = el("div", "lc-rail"), list = el("div", "lc-tl-list"), thumb = el("div", "lc-rail-thumb");
-  list.id = `lc-tl-${Math.random().toString(36).slice(2)}`; list.tabIndex = 0; list.setAttribute("aria-label", "Prompt timeline, first message to last");
+  list.id = `lc-tl-${Math.random().toString(36).slice(2)}`; list.tabIndex = 0; list.setAttribute("aria-label", t("ui.timeline.promptTimelineFirstMessageToLast"));
   for (const kind of Object.keys(KIND_LABELS) as TurnKind[]) {
     if (!data.rows.some(row => row.parts.some(part => part.kind === kind) || row.kind === kind)) continue;
     const item = el("span", "lc-tl-key"); item.dataset.kind = kind; item.append(el("i"), KIND_LABELS[kind]); legend.append(item);
@@ -39,7 +40,7 @@ export function renderTimeline(data: StepTimeline, open: (row: TimelineRow) => v
     if (depth) { const tag = el("span", "lc-turn-depth", depth.short); tag.title = depth.long; meta.append(tag); }
     meta.append(el("span", "lc-turn-size", tokens(row.characters)));
     node.append(stripe, copy, meta);
-    node.setAttribute("aria-label", [`Message ${(row.newIndex ?? row.oldIndex ?? 0) + 1}`, depth?.long ?? "", KIND_LABELS[row.kind], turnName(row), STATUS_LABELS[row.status], "Open details"].filter(Boolean).join(", "));
+    node.setAttribute("aria-label", [t("ui.timeline.message", { p0: (row.newIndex ?? row.oldIndex ?? 0) + 1 }), depth?.long ?? "", KIND_LABELS[row.kind], turnName(row), STATUS_LABELS[row.status], t("ui.timeline.openDetails")].filter(Boolean).join(", "));
     list.append(node); nodes.push(node);
     if (isProblem(row)) problems.push(node);
   }
@@ -52,7 +53,7 @@ export function renderTimeline(data: StepTimeline, open: (row: TimelineRow) => v
     bands.push({ first: index, last: index, row, node: band }); rail.append(band);
   });
   const lost = el("div", "lc-rail-lost"); lost.hidden = !breakTop; rail.append(lost, thumb);
-  rail.setAttribute("role", "scrollbar"); rail.setAttribute("aria-orientation", "vertical"); rail.setAttribute("aria-controls", list.id); rail.setAttribute("aria-label", "Prompt overview"); rail.tabIndex = 0;
+  rail.setAttribute("role", "scrollbar"); rail.setAttribute("aria-orientation", "vertical"); rail.setAttribute("aria-controls", list.id); rail.setAttribute("aria-label", t("ui.timeline.promptOverview")); rail.tabIndex = 0;
   let position: number | undefined, placed = false;
   const syncThumb = () => {
     const height = rail.clientHeight, full = list.scrollHeight; if (!height || !full) return;
@@ -66,7 +67,7 @@ export function renderTimeline(data: StepTimeline, open: (row: TimelineRow) => v
       const start = nodes[band.first], end = nodes[band.last], top = start.offsetTop / full * height;
       band.node.style.top = `${top}px`;
       band.node.style.height = `${Math.max(isProblem(band.row) ? 4 : 1, (end.offsetTop + end.offsetHeight - start.offsetTop) / full * height)}px`;
-      band.node.title = band.first === band.last ? turnName(band.row) : `${KIND_LABELS[band.row.kind]} · ${band.last - band.first + 1} messages`;
+      band.node.title = band.first === band.last ? turnName(band.row) : t("ui.timeline.messages", { p0: KIND_LABELS[band.row.kind], p1: band.last - band.first + 1 });
     }
     if (breakTop) { const top = breakTop.offsetTop / full * height; lost.style.top = `${top}px`; lost.style.height = `${Math.max(0, height - top)}px`; }
     syncThumb();
@@ -107,13 +108,13 @@ export function renderTimeline(data: StepTimeline, open: (row: TimelineRow) => v
   });
   if (problems.length) {
     const nav = el("div", "lc-tl-nav"); let current = -1;
-    const count = el("span", "lc-muted", `${problems.length} ${problems.length === 1 ? "change" : "changes"}`);
+    const count = el("span", "lc-muted", t("ui.timeline.changeCount", { p0: problems.length, p1: problems.length === 1 ? "change" : "changes" }));
     const go = (step: number) => {
       current = (current + step + problems.length) % problems.length; const node = problems[current];
-      list.scrollTop = Math.max(0, node.offsetTop - 40); count.textContent = `${current + 1} of ${problems.length}`; node.focus({ preventScroll: true });
+      list.scrollTop = Math.max(0, node.offsetTop - 40); count.textContent = t("ui.timeline.of", { p0: current + 1, p1: problems.length }); node.focus({ preventScroll: true });
     };
     const previous = button("↑", () => go(-1), "lc-tl-step"), next = button("↓", () => go(1), "lc-tl-step");
-    previous.setAttribute("aria-label", "Previous change"); next.setAttribute("aria-label", "Next change");
+    previous.setAttribute("aria-label", t("ui.timeline.previousChange")); next.setAttribute("aria-label", t("ui.timeline.nextChange"));
     nav.append(count, previous, next); head.append(nav);
   }
   body.append(rail, list); root.append(head, body);

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { buildTimeline, promptOutline } from "./health/timeline";
 import type { BaselinePersistence } from "./baseline";
 import type { CacheUsage } from "./health/types";
@@ -76,7 +77,7 @@ export class Guard {
     };
     while (retained() > 256_000_000) {
       const oldest = [...this.chats].find(([, state]) => state !== current && !state.busy);
-      if (!oldest) throw new Error("LumiCache's active prompt memory is full. Finish or stop another generation before retrying.");
+      if (!oldest) throw new Error(t("guard.lumiCacheSActivePromptMemoryIsFullFinishOr"));
       this.chats.delete(oldest[0]);
     }
   }
@@ -87,7 +88,7 @@ export class Guard {
     if (!state) {
       if (this.chats.size >= 48) {
         const oldest = [...this.chats].find(([, value]) => !value.busy);
-        if (!oldest) throw new Error("LumiCache is inspecting too many chats. Finish a pending generation first.");
+        if (!oldest) throw new Error(t("guard.lumiCacheIsInspectingTooManyChatsFinishAPending"));
         this.chats.delete(oldest[0]);
       }
       state = { baseline: null, check: null, busy: false, replies: 0 };
@@ -121,14 +122,14 @@ export class Guard {
   forget(user: string, chat: string) { this.released.delete(this.key(user, chat)); this.store?.clear(user, chat); }
   clear(user: string, chat: string) {
     const states = this.chatStates(user, chat);
-    if (states.some(([, state]) => state.busy)) throw new Error("Finish or stop this generation before clearing its baseline.");
+    if (states.some(([, state]) => state.busy)) throw new Error(t("guard.finishOrStopThisGenerationBeforeClearingItsBaseline"));
     for (const [key] of states) this.chats.delete(key);
     this.store?.clear(user, chat);
     this.notify(user, chat);
   }
   decide(user: string, session: string | undefined, id: string, allow: boolean) {
     const pending = this.pending.get(id);
-    if (!pending || !session || pending.userId !== user || pending.session !== session) throw new Error("This review expired or belongs to another browser session.");
+    if (!pending || !session || pending.userId !== user || pending.session !== session) throw new Error(t("guard.thisReviewExpiredOrBelongsToAnotherBrowserSession"));
     pending.settle(allow);
   }
   /** A changed epoch is a break another extension planned, so it replaces the timed refresh. */
@@ -136,7 +137,7 @@ export class Guard {
     if (context.isDryRun || settings.mode === "off") return messages;
     context.signal.throwIfAborted();
     const state = this.state(context.userId, context.chatId, context.scope);
-    if (state.busy) throw new Error("LumiCache is already inspecting a generation in this chat. Wait for it to finish or stop it first.");
+    if (state.busy) throw new Error(t("guard.lumiCacheIsAlreadyInspectingAGenerationInThisChat"));
     state.busy = true;
     let check: Check | undefined;
     try {
@@ -197,10 +198,10 @@ export class Guard {
             clearTimeout(timer); context.signal.removeEventListener("abort", abort);
             this.pending.delete(review.id);
             if (allow && !context.signal.aborted && Date.now() < review.deadline) resolve();
-            else reject(new Error(reason ?? "LumiCache cancelled this request before sending."));
+            else reject(new Error(reason ?? t("guard.lumiCacheCancelledThisRequestBeforeSending")));
           };
-          const abort = () => settle(false, "Generation stopped while reviewing the prompt.");
-          const timer = setTimeout(() => settle(false, "LumiCache review expired. Retry sending to review it again."), Math.max(0, review.deadline - Date.now()));
+          const abort = () => settle(false, t("guard.generationStoppedWhileReviewingThePrompt"));
+          const timer = setTimeout(() => settle(false, t("guard.lumiCacheReviewExpiredRetrySendingToReviewItAgain")), Math.max(0, review.deadline - Date.now()));
           this.pending.set(review.id, { userId: context.userId, session: context.frontendSessionId, check: review, settle });
           context.signal.addEventListener("abort", abort, { once: true });
           if (context.signal.aborted) abort();
@@ -209,9 +210,9 @@ export class Guard {
       }
       context.signal.throwIfAborted();
       check.status = "allowed";
-      if (alarming && settings.mode === "warn") void this.toastBreak(messages, check, context, "warning", depth => `Cache has been broken at depth ${depth}!`, tokens => `${tokens} tokens will be recached 💸.`);
+      if (alarming && settings.mode === "warn") void this.toastBreak(messages, check, context, "warning", depth => t("guard.cacheHasBeenBrokenAtDepth", { p0: depth }), tokens => t("guard.tokensWillBeRecached", { p0: tokens }));
       // LumiBooks already toasted when it finished, so this reports what that costs on the first send to see it.
-      else if (planned && check.comparison.kind === "break" && !routeChanged) void this.toastBreak(messages, check, context, "success", () => "LumiBooks Compaction Successful.", tokens => `Gracefully re-caching ${tokens} tokens 💖.`);
+      else if (planned && check.comparison.kind === "break" && !routeChanged) void this.toastBreak(messages, check, context, "success", () => t("guard.lumiBooksCompactionSuccessful"), tokens => t("guard.gracefullyReCachingTokens", { p0: tokens }));
       this.candidates.set(this.key(context.userId, context.generationId), { key: this.key(context.userId, context.chatId, context.scope), userId: context.userId, check, retained, refresh, epoch, connection: context.mainDispatch.descriptor?.connectionId, alarming, releasedThrough });
       this.notify(context.userId, context.chatId, context.frontendSessionId);
       return messages;
@@ -235,10 +236,10 @@ export class Guard {
     const lost = expected - read, { kind, routeChanged, firstMessage } = check.comparison;
     if (lost < MISS_TOKENS || lost < expected * MISS_SHARE || kind === "break" && !alarming) return;
     const format = (tokens: number) => tokens.toLocaleString("en-US");
-    const cause = routeChanged ? "The model or connection changed."
-      : kind === "break" ? `The prompt changed at depth ${check.after.messages.length - Math.min(firstMessage ?? 0, check.after.messages.length - 1)}.`
-      : "The prompt didn't change, so the cache likely expired.";
-    try { this.toast(user, "warning", `Cache miss: ${format(lost)} tokens`, `The provider read ${format(read)} of ${format(expected)} cached tokens. ${cause}`); }
+    const cause = routeChanged ? t("guard.theModelOrConnectionChanged")
+      : kind === "break" ? t("guard.thePromptChangedAtDepth", { p0: check.after.messages.length - Math.min(firstMessage ?? 0, check.after.messages.length - 1) })
+      : t("guard.thePromptDidnTChangeSoTheCacheLikely");
+    try { this.toast(user, "warning", t("guard.cacheMissTokens", { p0: format(lost) }), t("guard.theProviderReadOfCachedTokens", { p0: format(read), p1: format(expected), p2: cause })); }
     catch (error) { console.warn("[LumiCache] Could not show the cache toast:", error); }
   }
   /** Returns whether this send became the new baseline. */

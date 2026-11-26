@@ -13,7 +13,7 @@ export async function packageFiles(root: string): Promise<Uint8Array> {
     }
   }
   for (const path of ["dist", "src", "tests", "scripts"]) await collect(path);
-  for (const path of ["spindle.json", "package.json", "bun.lock", "bunfig.toml", "tsconfig.json", "README.md", "LICENSE", "CREDITS.md"]) files[path] = await readFile(join(root, path));
+  for (const path of ["spindle.json", "package.json", "bun.lock", "bunfig.toml", "tsconfig.json", "README.md", "docs/ko-fork.md", "LICENSE", "CREDITS.md"]) files[path] = await readFile(join(root, path));
   return zipSync(files, { level: 6 });
 }
 if (import.meta.main) {

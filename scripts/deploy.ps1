@@ -8,17 +8,17 @@ function Get-BundleHash([string]$Path) {
 }
 $root = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($Dest)) {
-    $Dest = Join-Path (Split-Path -Parent $root) "Lumiverse\data\extensions\lumicache\repo"
+    $Dest = Join-Path (Split-Path -Parent $root) "Lumiverse\data\extensions\lumicache_ko\repo"
 }
 $destination = [System.IO.Path]::GetFullPath($Dest)
 $manifestPath = Join-Path $destination "spindle.json"
 if (Test-Path -LiteralPath $manifestPath) {
     $installed = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($installed.identifier -ne "lumicache") { throw "Destination belongs to another extension: $destination" }
+    if ($installed.identifier -ne "lumicache_ko") { throw "Destination belongs to another extension: $destination" }
 }
 Push-Location $root
 try {
-    Write-Host "[lumicache] building..."
+    Write-Host "[lumicache_ko] building..."
     bun run build
     if ($LASTEXITCODE -ne 0) { throw "build failed; destination was not changed" }
     $destDist = Join-Path $destination "dist"
@@ -32,7 +32,7 @@ try {
         }
     }
     $manifest = Get-Content -LiteralPath "spindle.json" -Raw | ConvertFrom-Json
-    Write-Host "[lumicache] deployed version $($manifest.version) to $destination"
+    Write-Host "[lumicache_ko] deployed version $($manifest.version) to $destination"
     Write-Host "Restart LumiCache in Extensions and reload the browser to load the new bundles."
 }
 finally { Pop-Location }

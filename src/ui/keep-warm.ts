@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { SpindleFrontendContext, SpindleModalHandle } from "lumiverse-spindle-types";
 import { errorText, type KeepWarmState, type Settings } from "../shared";
 import { validateSettings } from "../settings";
@@ -24,12 +25,12 @@ export class KeepWarm {
   private offClick;
   private banner = el("div", "lc-root lc-warm-banner");
   private bannerText = el("span", "lc-warm-text");
-  private bannerStop = button("Stop", () => { void this.toggle(false); });
+  private bannerStop = button(t("ui.keep-warm.stop"), () => { void this.toggle(false); });
   constructor(private ctx: SpindleFrontendContext, private bridge: Bridge, private chat: () => string | null) {
     // The host has no way to swap this icon later, so a stylesheet starts and stops its spin.
-    this.action = ctx.ui.registerInputBarAction({ id: "lumicache_keep_warm", label: "Keep Cache Warm", subtitle: "Off", iconSvg: icon("refresh", "lc-warm-icon").outerHTML });
+    this.action = ctx.ui.registerInputBarAction({ id: "lumicache_keep_warm", label: t("ui.keep-warm.keepCacheWarm"), subtitle: t("ui.keep-warm.off"), iconSvg: icon("refresh", "lc-warm-icon").outerHTML });
     this.offClick = this.action.onClick(() => this.open());
-    this.bannerStop.setAttribute("aria-label", "Stop keeping cache warm");
+    this.bannerStop.setAttribute("aria-label", t("ui.keep-warm.stopKeepingCacheWarm"));
     this.banner.hidden = true;
     this.banner.append(icon("refresh", "lc-spin"), this.bannerText, this.bannerStop);
     ctx.ui.mount("chat_composer_above").append(this.banner);
@@ -44,12 +45,12 @@ export class KeepWarm {
     if (this.error) return this.error;
     const job = this.state;
     if (!job) {
-      if (!this.settings?.autoRefreshEnabled) return "Off";
-      return this.blocked() ? "On, but cache monitoring is off, so there is no prompt to resend" : "On. Starts after your next reply";
+      if (!this.settings?.autoRefreshEnabled) return t("ui.keep-warm.off");
+      return this.blocked() ? t("ui.keep-warm.onButCacheMonitoringIsOffSoThereIs") : t("ui.keep-warm.onStartsAfterYourNextReply");
     }
-    const where = job.chatId === this.chat() ? "Keeping cache warm" : "Keeping another chat's cache warm";
+    const where = job.chatId === this.chat() ? t("ui.keep-warm.keepingCacheWarm") : t("ui.keep-warm.keepingAnotherChatSCacheWarm");
     const left = job.nextIn === null ? null : Math.max(0, job.nextIn - (Date.now() - this.received));
-    return `${where} · ${left === null ? "refreshing now" : `next in ${clock(left)}`} · ${job.done} of ${job.limit} used`;
+    return t("ui.keep-warm.ofUsed", { p0: where, p1: left === null ? t("ui.keep-warm.refreshingNow") : t("ui.keep-warm.nextIn", { p0: clock(left) }), p2: job.done, p3: job.limit });
   }
   private tick() {
     const text = this.status();
@@ -58,7 +59,7 @@ export class KeepWarm {
   }
   private render() {
     const running = !!this.state, enabled = !!this.settings?.autoRefreshEnabled;
-    this.action.setSubtitle(running ? "On" : enabled ? "On, waiting for a reply" : "Off");
+    this.action.setSubtitle(running ? t("ui.keep-warm.on") : enabled ? t("ui.keep-warm.onWaitingForAReply") : t("ui.keep-warm.off"));
     if (running && !this.removeSpin) this.removeSpin = this.ctx.dom.addStyle("@media(prefers-reduced-motion:no-preference) { .lc-warm-icon { animation:lc-spin 1.5s linear infinite; } }");
     if (!running) { this.removeSpin?.(); this.removeSpin = undefined; }
     this.banner.hidden = !running;
@@ -70,7 +71,7 @@ export class KeepWarm {
   }
   private open() {
     if (this.modal) return;
-    const modal = this.modal = this.ctx.ui.showModal({ title: "Keep Cache Warm", width: 400 });
+    const modal = this.modal = this.ctx.ui.showModal({ title: t("ui.keep-warm.keepCacheWarm"), width: 400 });
     modal.onDismiss(() => { if (this.modal === modal) { this.modal = undefined; this.modalStatus = undefined; } });
     this.renderModal();
   }
@@ -81,8 +82,8 @@ export class KeepWarm {
     if (this.state) status.append(icon("refresh", "lc-spin"));
     status.append(text); this.modalStatus = text; body.append(status);
     const every = settings?.autoRefreshMinutes ?? 10, limit = settings?.autoRefreshLimit ?? 3;
-    body.append(el("p", "lc-muted", `Resends the chat's last prompt every ${every} minute${every === 1 ? "" : "s"}, up to ${limit} time${limit === 1 ? "" : "s"} after each reply to keep cache warm. Changable in the settings.`));
-    const control = on ? button("Turn off", () => { void this.toggle(false); }) : button("Keep cache warm", () => { void this.toggle(true); }, "lc-primary");
+    body.append(el("p", "lc-muted", t("ui.keep-warm.resendsTheChatSLastPromptEveryMinuteUp", { p0: every, p1: every === 1 ? "" : "s", p2: limit, p3: limit === 1 ? "" : "s" })));
+    const control = on ? button(t("ui.keep-warm.turnOff"), () => { void this.toggle(false); }) : button(t("ui.keep-warm.keepCacheWarm2"), () => { void this.toggle(true); }, "lc-primary");
     control.disabled = this.busy || !settings || !on && this.blocked();
     body.append(control);
     this.modal.root.replaceChildren(body);

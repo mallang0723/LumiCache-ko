@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { LlmMessageDTO, SpindleAPI } from "lumiverse-spindle-types";
 import { validateSettings } from "../settings";
 import { DEFAULT_ACCEPTABLE_DEPTH, type Settings } from "../shared";
@@ -18,10 +19,10 @@ export async function classifyDepth(report: HealthReport, settings: Settings, me
       const result = counts.get(depth);
       if (result) { finding.depthTokens = result.total_tokens; finding.tokenEstimate = result.approximate; }
       finding.problematic ||= !result || result.total_tokens > policy.acceptableTokens;
-      finding.detail = result ? `${depth} history messages · ${result.approximate ? "approximately " : ""}${result.total_tokens.toLocaleString()} tokens behind this position.` : "The host did not expose enough history placement data to verify this token limit.";
+      finding.detail = result ? t("health.depth.historyMessagesTokensBehindThisPosition", { p0: depth, p1: result.approximate ? t("health.depth.approximately") : "", p2: result.total_tokens.toLocaleString() }) : t("health.depth.theHostDidNotExposeEnoughHistoryPlacementData");
     }
-    finding.suggestion = finding.problematic ? "Outside your allowed tail. Force consistency can move it to the end or the allowed boundary."
-      : "Within your configured tolerance. This is not a guarantee of a provider cache hit.";
+    finding.suggestion = finding.problematic ? t("health.depth.outsideYourAllowedTailForceConsistencyCanMoveIt")
+      : t("health.depth.withinYourConfiguredToleranceThisIsNotAGuarantee");
   }
   return report;
 }

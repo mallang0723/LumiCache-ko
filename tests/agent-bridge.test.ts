@@ -27,7 +27,7 @@ function fixture() {
 test("bridge pins the attested caller, declares only its required permissions and rejects foreign chat reads", async () => {
   const f = fixture(); expect(f.policy()).toEqual({ requires: BRIDGE_PERMISSIONS });
   await expect(f.invoke("foreign", { op: "describe" })).rejects.toThrow("Only LumiAgent");
-  const description = await f.invoke("lumiagent", { op: "describe" }); expect(description.extension.id).toBe("lumicache");
+  const description = await f.invoke("lumiagent", { op: "describe" }); expect(description.extension.id).toBe("lumicache_ko");
   await expect(f.call("live", { chatId: "chat", userId: "foreign" })).rejects.toThrow("unavailable");
   await expect(f.call("decide", { allow: true })).rejects.toThrow("cannot approve");
   await expect(f.call("clear", { chatId: "chat" })).rejects.toThrow("cannot approve");

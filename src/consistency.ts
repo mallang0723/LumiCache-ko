@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { LlmMessageDTO } from "lumiverse-spindle-types";
 import { stableJson, MAX_PROMPT_CHARACTERS } from "./compare";
 import { DEFAULT_ACCEPTABLE_DEPTH, type InspectionContext, type Settings } from "./shared";
@@ -10,7 +11,7 @@ export function retain(messages: LlmMessageDTO[]): { messages: LlmMessageDTO[]; 
   const result = messages.map(m => {
     const copy = { ...m }; delete copy.sourceMessageMetadata;
     size += stableJson(copy).length;
-    if (size > MAX_PROMPT_CHARACTERS) throw new Error("The prompt exceeds LumiCache's retention limit. Reset the baseline or turn monitoring off.");
+    if (size > MAX_PROMPT_CHARACTERS) throw new Error(t("consistency.thePromptExceedsLumiCacheSRetentionLimitResetThe"));
     return structuredClone(copy);
   });
   return { messages: result, size };
@@ -22,13 +23,13 @@ export async function tailStart(messages: LlmMessageDTO[], policy: Required<Sett
   let index = depth === 0 ? messages.length : indices[Math.max(0, indices.length - depth)];
   let approximate = false;
   if (policy.acceptableTokens !== null) {
-    if (!count) throw new Error("The host token counter is unavailable. Leave the token limit blank to use message depth.");
+    if (!count) throw new Error(t("consistency.theHostTokenCounterIsUnavailableLeaveTheToken"));
     const candidates = [...indices.filter(i => i >= index), messages.length];
     let lo = 0, hi = candidates.length - 1;
     while (lo < hi) {
       context.signal.throwIfAborted(); const mid = Math.floor((lo + hi) / 2);
       const result = await count(messages.slice(candidates[mid]).filter(historyMessage), context); approximate ||= result.approximate;
-      if (!Number.isFinite(result.total_tokens) || result.total_tokens < 0) throw new Error("The host returned an invalid token count.");
+      if (!Number.isFinite(result.total_tokens) || result.total_tokens < 0) throw new Error(t("consistency.theHostReturnedAnInvalidTokenCount"));
       if (result.total_tokens <= policy.acceptableTokens) hi = mid; else lo = mid + 1;
     }
     index = candidates[lo];
@@ -41,7 +42,7 @@ export async function tailStart(messages: LlmMessageDTO[], policy: Required<Sett
 function keyed(messages: LlmMessageDTO[]) {
   const occurrences = new Map<string, number>();
   return messages.filter(historyMessage).map(message => {
-    const id = identity(message); if (!id) throw new Error("Force cache consistency needs source message IDs. Disable it for a prompt whose history identity was removed by another extension.");
+    const id = identity(message); if (!id) throw new Error(t("consistency.forceCacheConsistencyNeedsSourceMessageIDsDisableIt"));
     const n = occurrences.get(id) ?? 0; occurrences.set(id, n + 1);
     return { key: `${id}:${n}`, message };
   });
@@ -69,7 +70,7 @@ export async function preserve(saved: LlmMessageDTO[] | null, current: LlmMessag
   const oldKeys = new Set(old.map(x => x.key));
   const maxOldIndex = old.reduce((max, x) => Math.max(max, x.message.sourceIndexInChat ?? -1), -1);
   const added = now.filter(x => !oldKeys.has(x.key) && (!old.length || x.message.sourceIndexInChat !== undefined && x.message.sourceIndexInChat > maxOldIndex));
-  if (old.length && now.some(x => !oldKeys.has(x.key) && x.message.sourceIndexInChat === undefined)) throw new Error("Force cache consistency cannot order new history without source indexes.");
+  if (old.length && now.some(x => !oldKeys.has(x.key) && x.message.sourceIndexInChat === undefined)) throw new Error(t("consistency.forceCacheConsistencyCannotOrderNewHistoryWithoutSource"));
   const ledger = before ? [...old, ...added] : now;
   const first = current.findIndex(historyMessage);
   const oldBoundary = before ? await tailStart(before, policy, context, count) : { index: 0, approximate: false };

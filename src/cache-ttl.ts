@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ConnectionProfileDTO } from "lumiverse-spindle-types";
 import type { Finding } from "./health/types";
 import type { Settings } from "./shared";
@@ -14,7 +15,7 @@ export type TtlRoute =
   | { kind: "unknown" };
 
 /** Listed in settings, so users know what turning it off affects. */
-export const TTL_PROVIDERS = "Kimi K3 and K3.1 Pro on Moonshot (1 hour), and OpenAI GPT-4.1, GPT-5, GPT-5.1, GPT-5.2, GPT-5.4 and GPT-5.5 (24 hours)";
+export const TTL_PROVIDERS = t("cache-ttl.kimiK3AndK31ProOnMoonshot1");
 
 function host(url: string | undefined): string {
   try { return url ? new URL(url).hostname.toLowerCase() : ""; } catch { return ""; }
@@ -33,9 +34,9 @@ const FIXED: Record<string, { name: string; domains: string[]; long?: boolean }>
 
 /** Reported lifetimes, so people can pick a warming interval. Most are not official. */
 function lifetime(provider: string, model: string): string | undefined {
-  if (provider === "google") return /argon/i.test(model) ? "about 15–20 minutes for Gemini 4 Argon" : "about 3–5 minutes on average, but it varies";
-  if (provider === "zai") return "5–30 minutes in one independent test";
-  if (provider === "openai") return /^gpt-(5\.([6-9]|\d{2,})|[6-9])/i.test(model) ? "30 minutes" : "usually 5–10 minutes, sometimes up to an hour";
+  if (provider === "google") return /argon/i.test(model) ? t("cache-ttl.about1520MinutesForGemini4Argon") : t("cache-ttl.about35MinutesOnAverageButItVaries");
+  if (provider === "zai") return t("cache-ttl.530MinutesInOneIndependentTest");
+  if (provider === "openai") return /^gpt-(5\.([6-9]|\d{2,})|[6-9])/i.test(model) ? t("cache-ttl.30Minutes") : t("cache-ttl.usually510MinutesSometimesUpToAnHour");
   return undefined;
 }
 export function ttlRoute(route: Route): TtlRoute {
@@ -61,40 +62,40 @@ export function ttlParameters(route: Route, settings: Pick<Settings, "cacheTtl">
 }
 
 const record = (value: unknown): Record<string, unknown> | null => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
-const KEEP_WARM = "Keep Cache Warm in LumiCache settings";
+const KEEP_WARM = t("cache-ttl.keepCacheWarmInLumiCacheSettings");
 /** Five minute connections stay flagged unless Keep Cache Warm runs often enough to cover them. */
 export function ttlFinding(connection: Pick<ConnectionProfileDTO, "provider" | "name" | "metadata" | "api_url">, model: string, settings: Required<Settings>): Finding | null {
   const ttl = ttlRoute({ provider: connection.provider, model, endpointOrigin: connection.api_url });
   const finding = (level: "issue" | "risk", title: string, detail: string, suggestion: string): Finding =>
-    ({ category: "Connection", id: "cache-ttl", level, pinned: true, title, source: "Connection", item: connection.name, detail, suggestion });
+    ({ category: "Connection", id: "cache-ttl", level, pinned: true, title, source: t("cache-ttl.connection"), item: connection.name, detail, suggestion });
   if (ttl.kind === "connection") {
     if (settings.autoRefreshEnabled && settings.autoRefreshMinutes < 5) return null;
-    const what = "This connection has only a 5 minute cache timeout. LumiCache can't change it because Lumiverse sets it from the connection.";
-    const warm = `, or turn on ${KEEP_WARM} with an interval under 5 minutes.`;
+    const what = t("cache-ttl.thisConnectionHasOnlyA5MinuteCacheTimeout");
+    const warm = t("cache-ttl.orTurnOnWithAnIntervalUnder5Minutes", { p0: KEEP_WARM });
     if (connection.provider === "anthropic") {
       const caching = connection.metadata?.prompt_caching, options = record(caching);
       // Caching off has its own issue.
       if ((caching !== true && !options) || options?.ttl === "1h") return null;
-      return finding("issue", "!!! Cache lasts 5 minutes", what, `Open this connection's settings and set Prompt cache TTL to 1h${warm}`);
+      return finding("issue", t("cache-ttl.cacheLasts5Minutes"), what, t("cache-ttl.openThisConnectionSSettingsAndSetPromptCache", { p0: warm }));
     }
     const options = record(connection.metadata?.nanogpt_caching);
     if (options?.enabled === true && options.ttl === "1h") return null;
-    return finding("issue", "Cache lasts 5 minutes", what, `Open this connection's settings${options?.enabled === true ? "" : ", turn on caching,"} and set the cache TTL to 1h${warm}`);
+    return finding("issue", t("cache-ttl.cacheLasts5Minutes2"), what, t("cache-ttl.openThisConnectionSSettingsAndSetTheCache", { p0: options?.enabled === true ? "" : t("cache-ttl.turnOnCaching"), p1: warm }));
   }
   if (ttl.kind === "fixed" && ttl.long) return null;
   // Warming is only as good as its interval, and only the user can look up their model's lifetime.
   if (ttl.kind === "fixed") {
     const every = settings.autoRefreshMinutes;
-    return finding("risk", "Cache may expire between replies", `${ttl.name} controls the how long your cache is valid for. This provider disallows changes.${ttl.lifetime ? ` Reported lifetime: ${ttl.lifetime}.` : ""}.`,
-      settings.autoRefreshEnabled ? `Keep Cache Warm is on and warming every ${every} minutes. PS: Ensure your provider and model's cache lifetime is over ${every} minutes to have this work properly. You can usually find this information on Google.`
-        : `If you want to prevent cache timeouts for ${ttl.name}, turn on ${KEEP_WARM}. Find your provider and model's cache lifetime on Google and set the Keep Cache Warm interval below it.`);
+    return finding("risk", t("cache-ttl.cacheMayExpireBetweenReplies"), t("cache-ttl.controlsTheHowLongYourCacheIsValidFor", { p0: ttl.name, p1: ttl.lifetime ? t("cache-ttl.reportedLifetime", { p0: ttl.lifetime }) : "" }),
+      settings.autoRefreshEnabled ? t("cache-ttl.keepCacheWarmIsOnAndWarmingEveryMinutes", { p0: every, p1: every })
+        : t("cache-ttl.ifYouWantToPreventCacheTimeoutsForTurn", { p0: ttl.name, p1: KEEP_WARM }));
   }
   if (settings.autoRefreshEnabled) return null;
   if (ttl.kind === "lumicache") {
     if (settings.cacheTtl) return null;
-    return finding("risk", "LumiCache isn't setting your cache lifetime", `${ttl.name} can keep your cache longer if LumiCache asks, but Set long cache lifetime is off.`,
-      "Turn this on in the LumiCache settings.");
+    return finding("risk", t("cache-ttl.lumiCacheIsnTSettingYourCacheLifetime"), t("cache-ttl.canKeepYourCacheLongerIfLumiCacheAsksBut", { p0: ttl.name }),
+      t("cache-ttl.turnThisOnInTheLumiCacheSettings"));
   }
-  return finding("risk", "Check your cache lifetime", "LumiCache doesn't know how this provider caches. Cache lifetime is how long a provider keeps the cache after your last request before deleting it. If it's too short, pauses between messages will invalidate your cache.",
-    `If needed, set the cache lifetime high enough in your preset's custom request body, or turn on ${KEEP_WARM} if this is unsupported by your provider.`);
+  return finding("risk", t("cache-ttl.checkYourCacheLifetime"), t("cache-ttl.lumiCacheDoesnTKnowHowThisProviderCachesCache"),
+    t("cache-ttl.ifNeededSetTheCacheLifetimeHighEnoughIn", { p0: KEEP_WARM }));
 }
