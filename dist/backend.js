@@ -5792,7 +5792,7 @@ class AgentBridge {
       throw new Error(t("agent-bridge.malformedCacheBridgeRequest"));
     const request = raw;
     if (request.op === "describe")
-      return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko.2" }, surfaces: [
+      return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko.3-v1" }, surfaces: [
         {
           id: CACHE_SURFACE,
           label: t("agent-bridge.cacheDiagnostics"),

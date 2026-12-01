@@ -4209,14 +4209,17 @@ function setup(ctx) {
     error.textContent = "";
     renderSettings();
     health.setSaving(true);
+    let failure;
     try {
       await bridge.call("settings", { ...validateSettings(view.settings), ...patch });
     } catch (cause) {
-      error.textContent = errorText(cause);
+      failure = errorText(cause);
     } finally {
       busy = false;
       health.setSaving(false);
       await load();
+      if (failure !== undefined)
+        error.textContent = failure;
       if (document.activeElement === document.body && (setting || filter))
         root.querySelector(setting ? `[data-setting="${setting}"]` : `[data-focus="${filter}"]`)?.focus({ preventScroll: true });
     }

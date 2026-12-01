@@ -156,8 +156,11 @@ export function setup(ctx: SpindleFrontendContext): () => void {
     const setting=focused?.dataset.setting, filter=focused?.dataset.focus;
     busy = true; error.textContent = ""; renderSettings();
     health.setSaving(true);
-    try { await bridge.call("settings", { ...validateSettings(view.settings), ...patch }); } catch (cause) { error.textContent = errorText(cause); }
+    let failure: string | undefined;
+    try { await bridge.call("settings", { ...validateSettings(view.settings), ...patch }); } catch (cause) { failure = errorText(cause); }
     finally { busy = false; health.setSaving(false); await load();
+      // load() clears transient errors. Keep a failed save visible and the draft retryable.
+      if (failure !== undefined) error.textContent = failure;
       if(document.activeElement===document.body && (setting || filter)) root.querySelector<HTMLElement>(setting ? `[data-setting="${setting}"]` : `[data-focus="${filter}"]`)?.focus({preventScroll:true});
     }
   }
