@@ -2,7 +2,7 @@
 
 ## 번역과 배포
 
-- 원본: AMousePad/LumiCache 0.1.7. 한국어판: mallang0723/LumiCache-ko 0.1.7+ko.3-v1.
+- 원본: AMousePad/LumiCache 0.1.7. 한국어판: mallang0723/LumiCache-ko 0.1.7+ko.3.
 - LumiBooks 한국어판처럼 영어 원문과 한국어 표를 분리하고 빌드 시 언어를 고릅니다. `src/i18n/index.ts`, `src/i18n/labels.ts`, `src/locales/en.json`, `src/locales/ko.json`을 사용합니다.
 - 번역 표는 언어별 **701개 키**입니다. 프런트엔드, 접근성 레이블, 알림, 검토 창, 설정, 차이 보기, 상태 진단, 시뮬레이션, 백엔드 오류와 연동 안내를 포함합니다.
 - `bun run build`는 양쪽 번들에 `LUMICACHE_LOCALE="ko"`를 지정합니다. 원본 회귀 테스트를 유지하기 위해 정의 없이 소스를 실행할 때는 영어입니다. 번역 누락은 영어로 대체하지만, 한국어 표의 키 누락/빈 값은 테스트에서 실패합니다.
@@ -54,7 +54,7 @@ LumiCache 한국어판은 게시자 식별자에 따라 `lumicache_ko.status`를
 
 한국어판의 모드/epoch 게시 확인 위치는 `lumibooks-ko/src/backend/storage.ts:19`, `lumibooks-ko/src/backend/hooks.ts:76`입니다. 게시자 이름을 바꾸거나 원본 엔드포인트를 가로채지 않았습니다. CAT·LumiAgent가 호출 대상 `lumicache`를 고정하는 경우에는 해당 확장에서도 `lumicache_ko` 대상 지원이 필요하며, 호출자 허용과는 별개입니다.
 
-## 0.1.7+ko.3-v1 설정 저장 조사
+## 0.1.7+ko.3 설정 저장 조사
 
 **운영 환경의 최초 저장 실패 원인은 아직 미확정입니다.** 현재 한국어 번들에서는 모드만 바꾸는 저장과 모든 주요 설정의 저장이 파일 생성까지 성공했습니다. 실제 사용자 저장소 대신 임시 디렉터리에 같은 경로 구조를 만들고, 실제 프런트엔드·백엔드 번들을 연결해 검증했습니다. 운영 호스트의 WebSocket·파일 권한까지 실행한 통합 테스트는 아닙니다.
 

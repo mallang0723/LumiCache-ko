@@ -173,7 +173,7 @@ export class AgentBridge {
     if (requester !== "lumiagent") throw new Error(t("agent-bridge.onlyLumiAgentMayUseThisBridge"));
     if (!raw || typeof raw !== "object") throw new Error(t("agent-bridge.malformedCacheBridgeRequest"));
     const request = raw as Record<string, unknown>;
-    if (request.op === "describe") return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko.3-v1" }, surfaces: [{ id: CACHE_SURFACE, label: t("agent-bridge.cacheDiagnostics"), scope: "global",
+    if (request.op === "describe") return { extension: { id: "lumicache_ko", name: t("agent-bridge.lumiCache"), version: "0.1.7+ko.3" }, surfaces: [{ id: CACHE_SURFACE, label: t("agent-bridge.cacheDiagnostics"), scope: "global",
       description: t("agent-bridge.readOnlyCacheReportsAndLivePrefixChecksBy") },
       { id: DOCS_SURFACE, label: t("agent-bridge.lumiCacheGuide"), scope: "global", description: t("agent-bridge.readOnlyCompactLLMDocsListExternalForTopics") }] };
     const user = id(request.userId);
